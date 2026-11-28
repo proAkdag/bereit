@@ -1,7 +1,7 @@
 // Erzeugt von baue_huelle.py, nicht von Hand ändern. Version = Hash über alle Dateien.
 // Update-Weg nach dem Muster von Stundenverlauf und Kladde (Zero 28.11.: „Muster übernehmen“): Der Worker liefert immer
 // die freigegebene Fassung. Eine neue wird im Hintergrund geladen und erst benutzt, wenn jemand „Aktualisieren“ tippt.
-const CACHE = 'begleiter-2c9bf9e4e4e8';
+const CACHE = 'begleiter-5b9924bbb3de';
 const FAMILIE = 'begleiter-';
 const ZEIGER = 'bereit-zeiger';          // eigener Cache, beginnt nicht mit FAMILIE: das Aufräumen lässt ihn stehen
 const DATEIEN = [

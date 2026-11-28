@@ -11,16 +11,16 @@ const NS = 'http://www.w3.org/2000/svg';
 // Die Arten unterscheiden sich nur in Umriss und Farben; Gesicht und Bewegung sind gleich.
 export const ARTEN = {
   kiesel: {
-    name: 'Kiesel', koerper: '#2f6f73', bauch: '#e8efe9', kontur: '#1f3b40', wange: '#e9a58b',
+    name: 'Kiesel', koerper: '#2f6f73', kontur: '#1f3b40', wange: '#e9a58b',
     // flacher, runder Stein; Umriss als Superellipse
     versatz: 14, umriss: (b, h) => superellipse(b * 1.08, h * 0.86, 2.6),
   },
   woelkchen: {
-    name: 'Wölkchen', koerper: '#f7f5ef', bauch: null, kontur: '#33505a', wange: '#f0b29b',
+    name: 'Wölkchen', koerper: '#f7f5ef', kontur: '#33505a', wange: '#f0b29b',
     versatz: 6, umriss: (b, h) => wolke(b * 1.22, h * 1.08),
   },
   funke: {
-    name: 'Funke', koerper: '#e7a83e', bauch: '#f8dfa8', kontur: '#5a3d12', wange: '#e98a62',
+    name: 'Funke', koerper: '#e7a83e', kontur: '#5a3d12', wange: '#e98a62',
     versatz: 18, umriss: (b, h) => tropfen(b * 0.92, h),
   },
 };
@@ -101,7 +101,7 @@ function feder(ist, ziel, geschw, dt, steif = 120, daempf = 2 * Math.sqrt(120)) 
 
 export function erzeuge(behaelter, artName = 'kiesel', { pegel = () => 0, tisch = false, farbe = null } = {}) {
   const f = farbe && FARBEN[farbe];
-  const art = f ? { ...ARTEN[artName], koerper: f.koerper, kontur: f.kontur, bauch: farbe === 'hell' ? null : '#ffffff' } : ARTEN[artName];
+  const art = f ? { ...ARTEN[artName], koerper: f.koerper, kontur: f.kontur } : ARTEN[artName];
   art.id = artName;
   const svg = knoten('svg', { viewBox: tisch ? '-215 -170 430 330' : '-130 -150 260 270', class: 'maskottchen', role: 'img', 'aria-label': art.name });
   const hinten = knoten('g', {}, svg);         // Sichtschutz, Lärm, Uhr, Partner: hinter der Figur
@@ -111,7 +111,6 @@ export function erzeuge(behaelter, artName = 'kiesel', { pegel = () => 0, tisch 
   const BASIS_H = 100;
   const koerper = knoten('path', { d: art.umriss(100, BASIS_H), fill: art.koerper, stroke: art.kontur, 'stroke-width': 5,
     'stroke-linejoin': 'round', transform: `translate(0,${art.versatz})` }, form);
-  if (art.bauch) knoten('ellipse', { cx: 0, cy: 66, rx: 46, ry: 20, fill: art.bauch, opacity: 0.5 }, form);
   const gesicht = knoten('g', {}, form);
   const wangen = [-1, 1].map((s) => knoten('ellipse', { cx: s * 46, cy: 12, rx: 11, ry: 6, fill: art.wange, opacity: 0.5 }, gesicht));
   const augen = [-1, 1].map((s) => {
