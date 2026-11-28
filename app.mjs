@@ -97,6 +97,8 @@ function zeigeWahl_(schritt, k, an, kachelEl) {
   if (DING[k] === 'kopfhoerer' && !an && (antworten.material?.has('m_kopfhoerer') || antworten.konz?.has('k_hoer'))) return;
   if (DING[k]) return mk.ding(DING[k], an, an ? mitte(kachelEl) : null);
   if (k === 'k_atmen' && an) return mk.atme();
+  // „nichts davon“: Lärm und Krümel verschwinden, sonst arbeitet der Begleiter später im Lärm
+  if (k === 'k_nichts') { mk.ding('laerm', !an); mk.ding('unordnung', !an); return an && mk.nicke(0); }
   if (k === 'f_erst' && an) { mk.ding('partner', true); return mk.nicke(0); }
   if (k === 'k_ruhig') return mk.ding('laerm', !an);
   if (k === 'k_tisch') return an ? mk.wische() : mk.ding('unordnung', true);
@@ -499,7 +501,11 @@ function zeigePlan() {
     li.classList.toggle('offen', !zeile.werte.length);
     const haken = el('span', 'plan-haken', zeile.werte.length ? '✓' : '');
     haken.setAttribute('aria-hidden', 'true');
-    const mitteEl = el('div', 'plan-mitte');
+    // Prüfer D1 (Zero 28.11.: ja): Zeile antippen → der Begleiter liest die Antworten mit ihren eigenen Sätzen vor
+    const mitteEl = el('button', 'plan-mitte');
+    mitteEl.type = 'button';
+    mitteEl.setAttribute('aria-label', `${b.titel} vorlesen`);
+    mitteEl.addEventListener('click', () => liesZeile(li, zeile.werte));
     mitteEl.append(el('span', 'plan-bereich', `${b.bild} ${b.titel}`));
     const werte = el('span', 'plan-werte');
     if (zeile.werte.length) {
@@ -512,7 +518,11 @@ function zeigePlan() {
       });
     } else werte.textContent = 'noch offen';
     mitteEl.append(werte);
-    if (zeile.zusatz) mitteEl.append(el('span', 'plan-zusatz', zeile.zusatz));
+    if (zeile.zusatz) {
+      const zusatz = el('span', 'plan-zusatz', zeile.zusatz);
+      if (zeile.bereich === 4 && endzeit) zusatz.prepend(miniRing());   // Prüfer D5: Restzeit im Plan (Zero: beides)
+      mitteEl.append(zusatz);
+    }
     const aendernKnopf = el('button', 'plan-aendern', 'ändern');
     aendernKnopf.type = 'button';
     aendernKnopf.setAttribute('aria-label', `${b.titel} ändern`);
@@ -550,6 +560,39 @@ function zeigePlan() {
     mk.freue(false);
     mk.schaue(0.8, 0.2);
   }
+}
+
+// Eine Plan-Zeile vorlesen; ist der Ton aus, zeigt der Ton-Knopf kurz, wo man ihn anschaltet
+function liesZeile(li, werte) {
+  if (!werte.length) return;
+  if (!ton.istAn()) {
+    const schalter = document.querySelector('.rund-knopf[aria-pressed]');
+    schalter?.classList.add('hinweis');
+    setTimeout(() => schalter?.classList.remove('hinweis'), 1200);
+    return;
+  }
+  document.querySelectorAll('.plan-zeile.liest').forEach((x) => x.classList.remove('liest'));
+  li.classList.add('liest');
+  ton.sage(werte).then(() => li.classList.remove('liest'));
+}
+
+// Kleiner Ring mit der Restzeit neben „bis etwa … Uhr“ (ruhig, kein Ton, kein Rot); läuft, solange der Plan steht
+function miniRing() {
+  const r = 110, umfang = 2 * Math.PI * r;
+  const huelle = el('span', 'mini-ring');
+  huelle.setAttribute('aria-hidden', 'true');
+  huelle.innerHTML = `<svg viewBox="0 0 300 300"><circle cx="150" cy="150" r="${r}" class="mini-grund"/>
+    <circle cx="150" cy="150" r="${r}" class="mini-rest" stroke-dasharray="${umfang}" transform="rotate(-90 150 150)"/></svg>`;
+  const rest = huelle.querySelector('.mini-rest');
+  const gesamt = endzeitMinuten * 60000 || 1;
+  const stelle = () => {
+    if (huelle.isConnected === false && takt) return clearInterval(takt);
+    rest.style.strokeDashoffset = String(umfang * (1 - Math.max(0, endzeit - Date.now()) / gesamt));
+  };
+  let takt = null;
+  stelle();
+  takt = setInterval(stelle, 5000);
+  return huelle;
 }
 
 // ---------- Zeit im Blick: ruhiger Ring, kein Ton, kein Rot; der Begleiter arbeitet daneben ----------

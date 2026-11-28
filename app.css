@@ -219,6 +219,17 @@ h1, h2 { margin: 0; }
 .plan-zusatz { font-size: 16px; }
 .plan-satz { margin-top: 6px; padding-top: 6px; font-size: 16px; }
 .ansicht-plan .rechts { gap: 10px; }
+/* D1: die Mitte einer Plan-Zeile ist ein Knopf zum Vorlesen; die gelesene Zeile leuchtet ruhig */
+.plan-mitte { border: 0; background: none; padding: 4px 6px; margin: -4px -6px; text-align: left; border-radius: 12px; align-items: flex-start; }
+.plan-zeile.liest .plan-mitte { background: var(--akzent-hell); }
+.rund-knopf.hinweis { border-color: var(--akzent); box-shadow: 0 0 0 4px var(--akzent-hell); transition: box-shadow 200ms ease; }
+/* Plan quer: drei Knöpfe teilen sich die Breite, keiner läuft über den Rand */
+.ansicht-plan .fuss .knopf { min-width: 0; flex: 1 1 0; padding-left: 10px; padding-right: 10px; }
+/* D5: kleiner Ring mit der Restzeit neben „bis etwa … Uhr“ */
+.plan-zusatz { display: inline-flex; align-items: center; gap: 8px; }
+.mini-ring svg { width: 26px; height: 26px; display: block; }
+.mini-grund { fill: none; stroke: var(--akzent-hell); stroke-width: 60; }
+.mini-rest { fill: none; stroke: var(--akzent); stroke-width: 60; transition: stroke-dashoffset 1s linear; }
 
 /* ---------- Begleiter gestalten ---------- */
 .ansicht-gestalten {

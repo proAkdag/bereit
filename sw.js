@@ -1,5 +1,5 @@
 // Erzeugt von baue_huelle.py, nicht von Hand ändern. Version = Hash über alle Dateien.
-const CACHE = 'begleiter-7ca7e95f0339';
+const CACHE = 'begleiter-3040ec2d6f38';
 const DATEIEN = [
   "./",
   "./app.css",
