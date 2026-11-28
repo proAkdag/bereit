@@ -1,0 +1,319 @@
+/* Ruhig, viel Luft, gleiche Knöpfe überall. Ziel: iPad 8 (1080×810 quer, 810×1080 hoch), Handy nebenbei.
+   Zero 28.11.: „die buttons variieren zu stark“ · „jeder einzelne Schritt sollte gut erkennbar zu sehen sein“. */
+:root {
+  --grund: #f4f1ea;
+  --flaeche: #ffffff;
+  --tinte: #24323a;
+  --leise: #5f6b72;
+  --akzent: #2f6f73;
+  --akzent-hell: #e3efee;
+  --gold: #c9952b;
+  --linie: #d9d4c7;
+  --rund: 18px;
+  --kachel-b: 150px;      /* eine Kachelgröße für alle Antworten */
+  --kachel-h: 118px;
+  --knopf-b: 220px;       /* eine Größe für Zurück und Weiter */
+  --knopf-h: 64px;
+  --schrift: 'Werftschrift', 'Andika', system-ui, sans-serif;
+  color-scheme: light;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+html { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--grund);
+  color: var(--tinte);
+  font-family: var(--schrift);
+  font-feature-settings: "liga" 0;
+  font-size: 20px;
+  line-height: 1.45;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+button { font: inherit; color: inherit; touch-action: manipulation; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
+h1, h2 { margin: 0; }
+
+#buehne {
+  min-height: 100dvh;
+  padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+}
+
+/* ---------- Kopf: Schrittleiste der fünf Bereiche ---------- */
+.kopf { grid-area: kopf; display: flex; align-items: center; gap: 16px; }
+.leiste { list-style: none; margin: 0 auto; padding: 0; display: flex; gap: 6px; flex: 1; justify-content: center; }
+.leiste-schritt {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  width: 128px; padding: 8px 4px 6px;
+  border-radius: 14px;
+  color: var(--leise);
+}
+.leiste-schritt + .leiste-schritt::before {
+  content: ""; position: absolute; left: -10px; top: 30px; width: 14px; height: 2px; background: var(--linie);
+}
+.leiste-kreis {
+  display: grid; place-items: center;
+  width: 46px; height: 46px; border-radius: 50%;
+  background: var(--flaeche); border: 2px solid var(--linie);
+  font-size: 24px; line-height: 1;
+}
+.leiste-name { font-size: 16px; line-height: 1.2; text-align: center; }
+.leiste-haken {
+  position: absolute; top: 4px; right: 30px;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--akzent); color: #fff; font-size: 14px; line-height: 22px; text-align: center; font-weight: 700;
+}
+.leiste-schritt.erledigt { color: var(--tinte); }
+.leiste-schritt.erledigt .leiste-kreis { border-color: var(--akzent); }
+.leiste-schritt.jetzt { background: var(--akzent-hell); color: var(--tinte); }
+.leiste-schritt.jetzt .leiste-kreis { border-color: var(--akzent); border-width: 3px; }
+.leiste-schritt.jetzt .leiste-name { font-weight: 700; }
+
+.rund-knopf {
+  flex: none; width: 48px; height: 48px; border-radius: 50%;
+  border: 2px solid var(--linie); background: var(--flaeche);
+  font-size: 22px; line-height: 1; padding: 0;
+}
+
+/* ---------- Schritt: Figur links, Blase, Kacheln, Fuß rechts ---------- */
+.ansicht-schritt, .ansicht-plan {
+  display: grid;
+  grid-template-columns: minmax(200px, 28%) 1fr;
+  grid-template-rows: auto 1fr;
+  grid-template-areas: "kopf kopf" "figur rechts";
+  gap: 10px 26px;
+  max-width: 1080px;
+  min-height: calc(100dvh - 28px);
+  margin: 0 auto;
+}
+.figur { grid-area: figur; align-self: center; justify-self: center; display: grid; place-items: center; background: none; border: 0; padding: 0; }
+.rechts { grid-area: rechts; display: flex; flex-direction: column; gap: 18px; justify-content: center; min-width: 0; }
+
+.figur-buehne { position: relative; display: inline-block; line-height: 0; }
+.figur-bild { width: auto; max-width: 100%; height: auto; max-height: 60dvh; display: block; }
+.figur-anim { position: absolute; bottom: 0; left: 50%; height: 100%; width: auto; transform: translateX(-50%); }
+.figur-buehne.bewegt .figur-bild { visibility: hidden; }
+
+.blase {
+  position: relative;
+  background: var(--flaeche);
+  border: 2px solid var(--linie);
+  border-radius: var(--rund);
+  padding: 14px 70px 16px 22px;
+}
+.blase p { margin: 0; }
+.blase-titel { font-size: 17px; font-weight: 700; color: var(--akzent); letter-spacing: 0.02em; margin-bottom: 4px !important; }
+.blase-text { font-size: 26px; line-height: 1.38; }
+.blase::before {
+  content: ""; position: absolute; left: -13px; top: 40px; width: 22px; height: 22px;
+  background: var(--flaeche); border-left: 2px solid var(--linie); border-bottom: 2px solid var(--linie);
+  transform: rotate(45deg);
+}
+.nochmal { position: absolute; right: 12px; top: 12px; background: var(--akzent-hell); border-color: transparent; }
+
+/* ---------- Kacheln: alle gleich groß ---------- */
+.kacheln {
+  display: grid;
+  grid-template-columns: repeat(var(--spalten, 4), minmax(0, 1fr));   /* bündig mit Blase und Weiter (C8) */
+  gap: 12px;
+}
+.kachel {
+  position: relative;
+  width: 100%; height: var(--kachel-h);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 8px;
+  border-radius: var(--rund);
+  border: 2px solid var(--linie);
+  background: var(--flaeche);
+  text-align: center;
+  transition: background 160ms ease, border-color 160ms ease, transform 120ms ease;
+}
+.kachel:active { transform: scale(0.97); }
+.kachel-bild { font-size: 36px; line-height: 1; }
+.kachel-text { font-size: 19px; line-height: 1.18; hyphens: auto; -webkit-hyphens: auto; }
+.kachel-haken {
+  position: absolute; top: 6px; right: 6px;
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--akzent); color: #fff; font-size: 15px; line-height: 24px; font-weight: 700;
+  opacity: 0; transform: scale(0.6); transition: opacity 160ms ease, transform 160ms ease;
+}
+.kachel.gewaehlt { background: var(--akzent-hell); border-color: var(--akzent); box-shadow: inset 0 0 0 1px var(--akzent); }
+.kachel.gewaehlt .kachel-haken { opacity: 1; transform: scale(1); }
+
+/* ---------- Fuß: Zurück links, Weiter rechts, immer gleich ---------- */
+.fuss { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 4px; }
+.knopf {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: var(--knopf-b); min-height: var(--knopf-h);
+  padding: 10px 20px;
+  border-radius: var(--rund);
+  font-size: 21px; line-height: 1.2; text-align: center;
+}
+.knopf.haupt { background: var(--akzent); border: 2px solid var(--akzent); color: #fff; font-weight: 700; margin-left: auto; }
+.knopf.haupt[aria-disabled="true"] { background: #c8d3d4; border-color: #c8d3d4; color: #f6f8f8; }
+.knopf.neben { background: var(--flaeche); border: 2px solid var(--linie); color: var(--tinte); }
+.knopf.leise { min-width: 0; border: 0; background: none; color: var(--leise); text-decoration: underline; font-size: 18px; padding: 10px 6px; }
+
+/* ---------- Mein Plan ---------- */
+.ansicht-plan .figur-bild { max-height: 52dvh; }
+.plan { background: var(--flaeche); border: 2px solid var(--gold); border-radius: 22px; padding: 18px 22px 16px; }
+.plan-titel { font-size: 26px; line-height: 1.25; margin-bottom: 10px; }
+.plan-liste { list-style: none; margin: 0; padding: 0; }
+.plan-zeile {
+  display: grid; grid-template-columns: 34px 46px 1fr auto; align-items: center; gap: 10px;
+  min-height: 64px; padding: 8px 0;
+  border-top: 1px solid var(--linie);
+}
+.plan-haken {
+  width: 30px; height: 30px; border-radius: 8px; border: 2px solid var(--akzent);
+  color: #fff; background: var(--akzent); font-weight: 700; text-align: center; line-height: 26px;
+}
+.plan-zeile.offen .plan-haken { background: var(--flaeche); border-color: var(--linie); }
+.plan-bild { font-size: 30px; line-height: 1; text-align: center; }
+.plan-mitte { display: flex; flex-direction: column; min-width: 0; }
+.plan-bereich { font-size: 15px; font-weight: 700; color: var(--akzent); text-transform: none; }
+.plan-werte { font-size: 21px; line-height: 1.3; }
+.plan-zeile.offen .plan-werte { color: var(--leise); }
+.plan-zusatz { font-size: 16px; color: var(--leise); }
+.plan-aendern {
+  min-height: 44px; min-width: 88px; padding: 6px 12px;
+  border-radius: 12px; border: 2px solid var(--linie); background: var(--flaeche); font-size: 16px; color: var(--leise);
+}
+.plan-satz { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--linie); font-size: 18px; color: var(--leise); }
+/* ---------- Maskottchen ---------- */
+.mk-box { width: 100%; cursor: pointer; }
+.maskottchen { width: 100%; height: auto; max-height: 62dvh; display: block; }
+.figur { width: 100%; }
+.ansicht-schritt, .ansicht-plan { grid-template-columns: minmax(260px, 38%) 1fr; }
+.tor-figur .maskottchen { max-height: 64dvh; }
+
+/* Kachel „Minuten“: Zahl statt Bild */
+/* Material: die Zeichnung des Begleiters statt Emoji */
+.kachel-ding svg { width: 46px; height: 42px; display: block; }
+.plan-chip .ding-bild { width: 24px; height: 22px; }
+/* viele Antworten (Material, Zeit): Figur schmaler, fünf Spalten, Kacheln etwas flacher */
+.ansicht-schritt.viele { grid-template-columns: minmax(230px, 30%) 1fr; }
+.viele .kachel { height: 100px; gap: 5px; padding: 8px 4px; }
+.viele .kachel-text { font-size: 18px; }
+.kachel-zahl { font-size: 34px; line-height: 1; font-weight: 700; color: var(--akzent); }
+/* Weiter ohne Wahl: Kacheln kurz und ruhig betonen (Prüfer C2) */
+.kacheln.hinweis .kachel { border-color: var(--akzent); transition: border-color 200ms ease; }
+
+/* Plan: gewählte Dinge als Chips mit Bild */
+.plan-zeile { grid-template-columns: 34px 1fr auto; }
+.plan-werte { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.plan-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--akzent-hell); border-radius: 999px; padding: 3px 12px; font-size: 19px; }
+.plan-chip-bild { font-size: 20px; }
+.plan-zeile.offen .plan-werte { color: var(--leise); font-size: 19px; }
+.plan-zusatz { font-size: 18px; color: var(--tinte); font-weight: 700; margin-top: 2px; }
+/* Mehr Antworten (Material wie Stundenverlauf): der Plan bleibt mit Knopfzeile im Bild */
+.plan { padding: 12px 18px 10px; }
+.plan-titel { font-size: 23px; margin-bottom: 4px; }
+.plan-zeile { min-height: 52px; padding: 5px 0; }
+.plan-chip { font-size: 17px; padding: 2px 10px; }
+.plan-werte { gap: 4px 5px; }
+.plan-bereich { font-size: 14px; }
+.plan-zusatz { font-size: 16px; }
+.plan-satz { margin-top: 6px; padding-top: 6px; font-size: 16px; }
+.ansicht-plan .rechts { gap: 10px; }
+
+/* ---------- Begleiter gestalten ---------- */
+.ansicht-gestalten {
+  display: grid; grid-template-columns: 42% 1fr; gap: 24px; align-items: center;
+  max-width: 1080px; min-height: calc(100dvh - 28px); margin: 0 auto;
+}
+.gestalt-vorschau .maskottchen { max-height: 70dvh; }
+.gestalt-wahl { display: flex; flex-direction: column; gap: 14px; }
+.gestalt-wahl .blase::before { display: none; }
+.gestalt-titel { margin: 0 0 6px; font-size: 17px; font-weight: 700; color: var(--akzent); }
+.gestalt-reihe { display: flex; flex-wrap: wrap; gap: 10px; }
+.gestalt-knopf {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  width: 120px; height: 104px; border-radius: var(--rund); border: 2px solid var(--linie); background: var(--flaeche); padding: 8px;
+}
+.gestalt-knopf svg { width: 54px; height: 54px; }
+.gestalt-name { font-size: 17px; }
+.gestalt-knopf.gewaehlt { border-color: var(--akzent); background: var(--akzent-hell); box-shadow: inset 0 0 0 1px var(--akzent); }
+.gestalt-knopf.farb-knopf { width: 64px; height: 64px; border-radius: 50%; padding: 0; }
+.farb-punkt { width: 40px; height: 40px; border-radius: 50%; border: 3px solid; }
+
+/* Zeit im Blick: Ring und arbeitender Begleiter nebeneinander */
+.ansicht-zeit { flex-direction: row; flex-wrap: wrap; }
+.ansicht-zeit .zeit-figur { width: 44%; }
+.ansicht-zeit .fuss { flex-basis: 100%; }
+
+/* ---------- Begleiter wählen, Tor ---------- */
+.ansicht-wahl, .ansicht-tor, .ansicht-zeit {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  max-width: 1040px; min-height: calc(100dvh - 28px); margin: 0 auto;
+}
+.blase-mitte { padding: 14px 24px; font-size: 26px; text-align: center; }
+.blase-mitte::before { display: none; }
+.wahl-reihe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; width: 100%; }
+.wahl-figur, .tor-figur { grid-area: auto; }
+.wahl-figur { justify-self: stretch; align-self: stretch; width: 100%; }
+.wahl-figur {
+  display: grid; place-items: end center;
+  height: 46dvh; min-height: 260px;
+  border: 3px solid transparent; border-radius: 24px; background: var(--flaeche);
+  padding: 16px 10px;
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+.wahl-figur .figur-buehne { max-height: 100%; }
+.wahl-figur .figur-bild { max-height: calc(46dvh - 40px); }
+.wahl-figur.gewaehlt { border-color: var(--akzent); transform: translateY(-4px); }
+.ansicht-wahl .fuss, .ansicht-tor .fuss, .ansicht-zeit .fuss { width: 100%; justify-content: space-between; }
+.tor-figur .figur-bild { max-height: 60dvh; }
+
+/* Hinweis für Lehrkräfte */
+.schleier { position: fixed; inset: 0; background: rgba(36, 50, 58, 0.35); display: grid; place-items: center; padding: 18px; z-index: 10; }
+.info { background: var(--flaeche); border-radius: 22px; padding: 22px 24px; max-width: 560px; display: flex; flex-direction: column; gap: 10px; }
+.info h2 { font-size: 24px; }
+.info p { margin: 0; font-size: 18px; }
+.info .knopf { align-self: flex-end; margin-top: 6px; }
+
+/* ---------- Zeit im Blick ---------- */
+.zeit-box { position: relative; display: grid; place-items: center; }
+.zeit-ring { width: min(60dvh, 80vw); height: auto; }
+.ring-grund { fill: none; stroke: var(--akzent-hell); stroke-width: 26; }
+.ring-rest { fill: none; stroke: var(--akzent); stroke-width: 26; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.zeit-text { position: absolute; margin: 0; font-size: 34px; font-weight: 700; text-align: center; }
+.zeit-ende { margin: 0; font-size: 22px; color: var(--leise); }
+
+/* ---------- Hochformat und Handy ---------- */
+@media (orientation: portrait), (max-width: 760px) {
+  .maskottchen { max-height: 30dvh; }
+  .ansicht-gestalten { grid-template-columns: 1fr; }
+  .gestalt-vorschau .maskottchen { max-height: 30dvh; margin: 0 auto; }
+  .ansicht-zeit .zeit-figur { width: 100%; }
+  .ansicht-schritt, .ansicht-plan, .ansicht-schritt.viele {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "kopf" "figur" "rechts";
+  }
+  .figur-bild { max-height: 30dvh; }
+  .ansicht-plan .figur-bild { max-height: 22dvh; }
+  .ansicht-plan .maskottchen { max-height: 21dvh; }
+  .rechts { justify-content: flex-start; }
+  .blase::before { left: 50%; top: -13px; transform: translateX(-50%) rotate(135deg); }
+  .wahl-reihe { grid-template-columns: repeat(2, 1fr); }
+  .wahl-figur { height: 32dvh; }
+  .wahl-figur .figur-bild { max-height: calc(32dvh - 36px); }
+  .leiste-schritt { width: 112px; }
+}
+@media (max-width: 560px) {
+  :root { --kachel-b: 140px; --kachel-h: 108px; --knopf-b: 150px; }
+  body { font-size: 18px; }
+  .blase-text { font-size: 21px; }
+  .leiste-name { display: none; }
+  .leiste-schritt { width: 56px; }
+  .kacheln { grid-template-columns: repeat(2, 1fr); }
+  .kachel { width: auto; }
+  .kachel-text { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
