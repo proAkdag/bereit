@@ -4,6 +4,7 @@
 // Die App prüft nichts. Gespeichert wird nur auf dem Gerät: der gestaltete Begleiter, der Ton-Schalter, der letzte Plan.
 import * as ton from './ton.mjs';
 import { erzeuge, dingBild, ARTEN, FARBEN } from './maskottchen.mjs';
+import { updateStarten, updateBanner, updateEintrag } from './update.mjs';
 
 // Was das Kind am Begleiter wählen darf (Zero 28.11.: „gib den Kindern optionen die sie wählen dürfen“)
 const FORMEN = Object.keys(ARTEN);                 // kiesel, woelkchen, funke
@@ -303,9 +304,10 @@ function zeigeInfo() {
     <p>Die App führt durch die fünf Punkte der Checkliste „Meine Arbeitsphase“: Material, Arbeitsort, Konzentration, Arbeitsform und Zeit.</p>
     <p>Der Begleiter macht vor, was das Kind wählt, und zeigt am Ende, wie es arbeiten kann: ruhig schreiben, auf die Uhr schauen, Erledigtes abhaken.</p>
     <p>Der Ton ist zu Beginn aus. Oben rechts lässt er sich anschalten; das iPad merkt sich die Wahl.</p>
-    <p>Die App prüft nichts und sendet nichts. Auf diesem iPad gespeichert werden nur der gestaltete Begleiter, der Ton-Schalter und der letzte Plan.</p>`;
+    <p>Die App prüft nichts und sendet nichts. Auf diesem iPad gespeichert werden nur der gestaltete Begleiter, der Ton-Schalter und der letzte Plan.</p>
+    <p>Eine neue Fassung lädt die App im Hintergrund. Benutzt wird sie erst nach „Aktualisieren“; das Banner dazu erscheint auf dem Startbildschirm.</p>`;
   const zu = knopf('Schließen', 'haupt', () => schleier.remove());
-  box.append(zu);
+  box.append(updateBanner(), updateEintrag(), zu);
   schleier.append(box);
   schleier.addEventListener('click', (e) => { if (e.target === schleier) schleier.remove(); });
   document.body.append(schleier);
@@ -325,7 +327,7 @@ function zeigeTor() {
   const alt = gespeicherterPlan();
   if (alt) fuss.append(knopf('Mein Plan', 'neben', () => planWiederherstellen(alt)));
   fuss.append(knopf(TEXT.los, 'haupt', () => zeige('start')));
-  main.append(fig, fuss);
+  main.append(updateBanner(), fig, fuss);       // Update nur hier, nie mitten im Durchgang
 }
 
 function gespeicherterPlan() {
@@ -601,11 +603,15 @@ function zeigeZeit() {
   const gesamt = endzeitMinuten * 60000 || 1;
   const r = 120, umfang = 2 * Math.PI * r;
   const box = el('div', 'zeit-box');
+  // Die Schrift steht im SVG und wächst mit dem Ring: so passt sie am Handy wie am iPad (Zero 28.11.: am Handy schlecht dargestellt)
   box.innerHTML = `<svg viewBox="0 0 300 300" class="zeit-ring" aria-hidden="true">
       <circle cx="150" cy="150" r="${r}" class="ring-grund"/>
       <circle cx="150" cy="150" r="${r}" class="ring-rest" stroke-dasharray="${umfang}" transform="rotate(-90 150 150)"/>
+      <text x="150" y="118" class="ring-noch">noch</text>
+      <text x="150" y="182" class="ring-zahl"></text>
     </svg>`;
-  const text = el('p', 'zeit-text');
+  const noch = box.querySelector('.ring-noch'), zahl = box.querySelector('.ring-zahl');
+  const text = el('p', 'nur-vorlesen');            // für Vorlese-Hilfen, minutengenau, damit sie nicht jede Sekunde sprechen
   box.append(text);
   const fig = figurSpalte();
   fig.classList.add('zeit-figur');
@@ -613,14 +619,23 @@ function zeigeZeit() {
   fuss.append(el('p', 'zeit-ende', `bis etwa ${uhrzeit(endzeit)} Uhr`), knopf('← Zurück zum Plan', 'neben', () => { clearInterval(takt); verlauf.pop(); zeigePlan(); }));
   main.append(box, fig, fuss);
   const rest = box.querySelector('.ring-rest');
+  // Minuten und Sekunden (Zero 28.11.); der Takt läuft feiner als eine Sekunde, damit keine Sekunde übersprungen wird
   const stelle = () => {
+    if (!document.contains(box)) { clearInterval(takt); return; }
     const ms = Math.max(0, endzeit - Date.now());
     rest.style.strokeDashoffset = String(umfang * (1 - ms / gesamt));
-    const min = Math.ceil(ms / 60000);
-    text.textContent = ms > 0 ? (min === 1 ? 'noch 1 Minute' : `noch ${min} Minuten`) : 'Die Zeit ist um.';
-    if (!document.contains(box)) clearInterval(takt);
+    const sek = Math.ceil(ms / 1000), min = Math.ceil(ms / 60000);
+    const anzeige = sek > 0 ? `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}` : 'um';
+    if (zahl.textContent !== anzeige) {
+      zahl.textContent = anzeige;
+      noch.textContent = sek > 0 ? 'noch' : 'Die Zeit ist';
+      zahl.classList.toggle('ist-um', sek <= 0);
+      rest.style.visibility = sek > 0 ? '' : 'hidden';   // runde Strichenden blieben sonst als Rest oben stehen
+    }
+    const satz = ms > 0 ? (min === 1 ? 'noch 1 Minute' : `noch ${min} Minuten`) : 'Die Zeit ist um.';
+    if (text.textContent !== satz) text.textContent = satz;
   };
-  const takt = setInterval(stelle, 5000);
+  const takt = setInterval(stelle, 250);
   stelle();
 }
 
@@ -641,7 +656,5 @@ async function los() {
   }
 }
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-}
+updateStarten();
 los();

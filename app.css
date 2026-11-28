@@ -251,16 +251,16 @@ h1, h2 { margin: 0; }
 .gestalt-knopf.farb-knopf { width: 64px; height: 64px; border-radius: 50%; padding: 0; }
 .farb-punkt { width: 40px; height: 40px; border-radius: 50%; border: 3px solid; }
 
-/* Zeit im Blick: Ring und arbeitender Begleiter nebeneinander */
-.ansicht-zeit { flex-direction: row; flex-wrap: wrap; }
-.ansicht-zeit .zeit-figur { width: 44%; }
-.ansicht-zeit .fuss { flex-basis: 100%; }
-
 /* ---------- Begleiter wählen, Tor ---------- */
 .ansicht-wahl, .ansicht-tor, .ansicht-zeit {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
   max-width: 1040px; min-height: calc(100dvh - 28px); margin: 0 auto;
 }
+/* Zeit im Blick: Ring und arbeitender Begleiter nebeneinander. Steht nach der Sammelregel oben, sonst gewinnt deren
+   column (so war es bis 28.11.: am iPad quer stand die Figur unter dem Ring, „Zurück zum Plan“ erst nach Scrollen). */
+.ansicht-zeit { flex-direction: row; flex-wrap: wrap; }
+.ansicht-zeit .zeit-figur { width: 44%; }
+.ansicht-zeit .fuss { flex-basis: 100%; }
 .blase-mitte { padding: 14px 24px; font-size: 26px; text-align: center; }
 .blase-mitte::before { display: none; }
 .wahl-reihe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; width: 100%; }
@@ -284,14 +284,27 @@ h1, h2 { margin: 0; }
 .info { background: var(--flaeche); border-radius: 22px; padding: 22px 24px; max-width: 560px; display: flex; flex-direction: column; gap: 10px; }
 .info h2 { font-size: 24px; }
 .info p { margin: 0; font-size: 18px; }
-.info .knopf { align-self: flex-end; margin-top: 6px; }
+.info .knopf.haupt { align-self: flex-end; margin-top: 6px; }
+
+/* Update (Muster Stundenverlauf): Banner auf dem Startbildschirm und im Hinweis, Version mit „Nach Update suchen“ */
+.neu-banner { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%;
+  padding: 10px 12px 10px 18px; border-radius: var(--rund); background: var(--akzent-hell); border: 2px solid var(--akzent); font-size: 18px; }
+.neu-banner[hidden] { display: none; }
+.neu-banner .knopf { min-width: 0; height: auto; min-height: 48px; padding: 8px 18px; }
+.update-eintrag { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  border-top: 1px solid var(--linie); padding-top: 10px; font-size: 16px; color: var(--leise); }
+.update-eintrag .knopf { min-width: 0; height: auto; min-height: 48px; padding: 8px 18px; font-size: 17px; }
 
 /* ---------- Zeit im Blick ---------- */
 .zeit-box { position: relative; display: grid; place-items: center; }
 .zeit-ring { width: min(60dvh, 80vw); height: auto; }
 .ring-grund { fill: none; stroke: var(--akzent-hell); stroke-width: 26; }
 .ring-rest { fill: none; stroke: var(--akzent); stroke-width: 26; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
-.zeit-text { position: absolute; margin: 0; font-size: 34px; font-weight: 700; text-align: center; }
+.ring-noch, .ring-zahl { text-anchor: middle; fill: var(--tinte); font-family: var(--schrift); }
+.ring-noch { font-size: 28px; }
+.ring-zahl { font-size: 66px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ring-zahl.ist-um { font-size: 54px; }
+.nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
 .zeit-ende { margin: 0; font-size: 22px; color: var(--leise); }
 
 /* ---------- Hochformat und Handy ---------- */
@@ -299,7 +312,9 @@ h1, h2 { margin: 0; }
   .maskottchen { max-height: 30dvh; }
   .ansicht-gestalten { grid-template-columns: 1fr; }
   .gestalt-vorschau .maskottchen { max-height: 30dvh; margin: 0 auto; }
+  .ansicht-zeit { flex-direction: column; flex-wrap: nowrap; }
   .ansicht-zeit .zeit-figur { width: 100%; }
+  .zeit-ring { width: min(46dvh, 84vw); }
   .ansicht-schritt, .ansicht-plan, .ansicht-schritt.viele {
     grid-template-columns: 1fr;
     grid-template-rows: auto auto 1fr;
@@ -324,6 +339,11 @@ h1, h2 { margin: 0; }
   .kacheln { grid-template-columns: repeat(2, 1fr); }
   .kachel { width: auto; }
   .kachel-text { font-size: 18px; }
+  .ansicht-zeit { gap: 16px; }
+  .zeit-ring { width: min(42dvh, 84vw); }
+  .ansicht-zeit .fuss { flex-direction: column; gap: 12px; }
+  .ansicht-zeit .zeit-ende { white-space: nowrap; }
+  .ansicht-zeit .fuss .knopf { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

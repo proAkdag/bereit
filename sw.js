@@ -1,5 +1,9 @@
 // Erzeugt von baue_huelle.py, nicht von Hand ändern. Version = Hash über alle Dateien.
-const CACHE = 'begleiter-3040ec2d6f38';
+// Update-Weg nach dem Muster von Stundenverlauf und Kladde (Zero 28.11.: „Muster übernehmen“): Der Worker liefert immer
+// die freigegebene Fassung. Eine neue wird im Hintergrund geladen und erst benutzt, wenn jemand „Aktualisieren“ tippt.
+const CACHE = 'begleiter-2c9bf9e4e4e8';
+const FAMILIE = 'begleiter-';
+const ZEIGER = 'bereit-zeiger';          // eigener Cache, beginnt nicht mit FAMILIE: das Aufräumen lässt ihn stehen
 const DATEIEN = [
   "./",
   "./app.css",
@@ -132,18 +136,46 @@ const DATEIEN = [
   "./ton/sohee/z_unbekannt.mp3",
   "./ton/sohee/zeit_frage.mp3",
   "./ton/sohee/zeit_hinweis.mp3",
-  "./ton/sohee/zeit_jetzt.mp3"
+  "./ton/sohee/zeit_jetzt.mp3",
+  "./update.mjs"
 ];
+async function freigegeben() {
+  const r = await (await caches.open(ZEIGER)).match('./freigegeben');
+  const name = r ? await r.text() : null;
+  return name && (await caches.has(name)) ? name : null;
+}
+async function setzeFrei(name) { await (await caches.open(ZEIGER)).put('./freigegeben', new Response(name)); }
+async function raeumeAlte(behalte) {
+  const alle = await caches.keys();
+  await Promise.all(alle.filter((k) => k.startsWith(FAMILIE) && !behalte.includes(k)).map((k) => caches.delete(k)));
+}
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(DATEIEN)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE)
+    // cache:'reload' holt jede Datei vom Server, nie aus dem HTTP-Cache (GitHub Pages hält Dateien rund 10 Minuten)
+    .then((c) => c.addAll(DATEIEN.map((u) => new Request(u, { cache: 'reload' }))))
+    // erster Besuch oder Fassung ohne Zeiger (vor dem 28.11.): diese Fassung gilt sofort
+    .then(async () => { if (!(await freigegeben())) await setzeFrei(CACHE); })
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys()
-    .then((alle) => Promise.all(alle.filter((k) => k.startsWith('begleiter-') && k !== CACHE).map((k) => caches.delete(k))))
-    .then(() => self.clients.claim()));
+  e.waitUntil(freigegeben().then((frei) => raeumeAlte([CACHE, frei])).then(() => self.clients.claim()));
 });
-// Erst der Cache, dann das Netz: die App läuft ohne WLAN
+// Die Seite fragt, ob eine neuere Fassung bereitliegt; „Aktualisieren“ gibt die neueste frei
+self.addEventListener('message', (e) => {
+  const typ = e.data && e.data.typ, port = e.ports && e.ports[0];
+  if (!port) return;
+  if (typ === 'status') e.waitUntil(freigegeben().then((frei) => port.postMessage({ frei, neu: CACHE })));
+  else if (typ === 'freigeben') e.waitUntil(setzeFrei(CACHE).then(() => raeumeAlte([CACHE])).then(() => port.postMessage({ frei: CACHE })));
+});
+// Alles aus dem freigegebenen Speicher, auch die Seite: die App öffnet ohne WLAN und wartet nie auf das Netz
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((t) => t || fetch(e.request)));
+  e.respondWith((async () => {
+    const c = await caches.open((await freigegeben()) || CACHE);
+    const navi = e.request.mode === 'navigate';
+    const treffer = (await c.match(e.request, { ignoreSearch: true })) || (navi ? await c.match('./index.html') : null);
+    if (treffer) return treffer;
+    try { return await fetch(e.request); }
+    catch { return navi ? ((await c.match('./index.html')) || Response.error()) : Response.error(); }
+  })());
 });
