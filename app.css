@@ -402,6 +402,53 @@ h1, h2 { margin: 0; }
   .ansicht-zeit .fuss { flex-direction: column; gap: 12px; }
   .ansicht-zeit .zeit-ende { white-space: nowrap; }
   .ansicht-zeit .fuss .knopf { width: 100%; }
+
+  /* Handy-Überarbeitung (Zero 11.12.): Kopf passt in 320 px, Weiter bleibt unten sichtbar, weniger Scrollen */
+  #buehne { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+  .kopf { gap: 6px; }
+  .kopf .rund-knopf { width: 42px; height: 42px; font-size: 19px; }
+  .leiste { gap: 2px; }
+  .ansicht-schritt .leiste-schritt, .ansicht-plan .leiste-schritt { width: 42px; min-width: 0; padding: 4px 0; flex: 0 1 42px; }
+  .leiste-schritt + .leiste-schritt::before { display: none; }
+  .leiste-kreis { width: 36px; height: 36px; font-size: 19px; }
+  .leiste-haken { top: -1px; right: -1px; width: 17px; height: 17px; font-size: 11px; line-height: 17px; }
+  .maskottchen, .figur-bild { max-height: 20dvh; }
+  .ansicht-plan .maskottchen, .ansicht-plan .figur-bild { max-height: 15dvh; }
+  .blase { padding: 10px 58px 12px 16px; }
+  .nochmal { width: 42px; height: 42px; right: 8px; top: 8px; font-size: 19px; }
+  .rechts { gap: 12px; }
+  .viele .kacheln { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .viele .kachel { height: 84px; gap: 3px; padding: 6px 2px; }
+  .viele .kachel-text { font-size: 14px; }
+  .viele .kachel-zahl { font-size: 28px; }
+  .kachel { height: 96px; }
+  /* Fuß klebt unten: „Weiter“ ist ohne Scrollen erreichbar; was ins Bild rollt, landet über ihm */
+  html { scroll-padding-bottom: 100px; }
+  .ansicht-schritt .fuss, .ansicht-plan .fuss {
+    position: sticky; bottom: 0; z-index: 2;
+    margin: 0 -12px calc(-1 * max(14px, env(safe-area-inset-bottom)));
+    padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+    background: var(--grund); box-shadow: 0 -10px 12px -2px var(--grund);
+  }
+  .knopf { min-height: 56px; font-size: 19px; }
+  .ansicht-schritt .fuss .knopf { min-width: 0; flex: 1 1 0; padding-left: 8px; padding-right: 8px; }
+  /* Warten: Sanduhr oben, die Dinge in drei Spalten darunter */
+  .warte { flex-direction: column; gap: 10px; padding: 10px 12px; }
+  .warte .sanduhr svg { width: 96px; height: 96px; }
+  .warte-dinge { width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .warte-ding { min-height: 76px; padding: 8px 4px; }
+  .warte-text { font-size: 15px; }
+  /* Plan: schmaler „ändern“-Knopf, kleinere Chips */
+  .plan { padding: 10px 12px 8px; }
+  .plan-titel { font-size: 21px; }
+  .plan-zeile { grid-template-columns: 44px 1fr auto; gap: 8px; }
+  .plan-haken { width: 40px; height: 40px; }
+  .plan-chip { font-size: 16px; padding: 2px 8px; }
+  .plan-aendern { min-width: 0; padding: 6px 8px; font-size: 15px; }
+  .ansicht-plan .fuss .knopf { font-size: 17px; padding-left: 6px; padding-right: 6px; }
+  .eigen-zeit { padding: 8px 12px; gap: 8px; font-size: 18px; }
+  .eigen-eingabe { width: 88px; }
+  .gestalt-knopf { width: 104px; height: 92px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
