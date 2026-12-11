@@ -1,7 +1,7 @@
 // Erzeugt von baue_huelle.py, nicht von Hand ändern. Version = Hash über alle Dateien.
 // Update-Weg nach dem Muster von Stundenverlauf und Kladde (Zero 28.11.: „Muster übernehmen“): Der Worker liefert immer
 // die freigegebene Fassung. Eine neue wird im Hintergrund geladen und erst benutzt, wenn jemand „Aktualisieren“ tippt.
-const CACHE = 'begleiter-5b9924bbb3de';
+const CACHE = 'begleiter-1f5f964ae200';
 const FAMILIE = 'begleiter-';
 const ZEIGER = 'bereit-zeiger';          // eigener Cache, beginnt nicht mit FAMILIE: das Aufräumen lässt ihn stehen
 const DATEIEN = [
@@ -20,6 +20,7 @@ const DATEIEN = [
   "./ton/dylan/bereit.mp3",
   "./ton/dylan/f_allein.mp3",
   "./ton/dylan/f_erst.mp3",
+  "./ton/dylan/f_gruppe.mp3",
   "./ton/dylan/f_zweit.mp3",
   "./ton/dylan/form_frage.mp3",
   "./ton/dylan/k_atmen.mp3",
@@ -59,6 +60,7 @@ const DATEIEN = [
   "./ton/dylan/o_mappe.mp3",
   "./ton/dylan/o_plakat.mp3",
   "./ton/dylan/ort_frage.mp3",
+  "./ton/dylan/plan_hinweis.mp3",
   "./ton/dylan/start_hallo.mp3",
   "./ton/dylan/tisch_ja.mp3",
   "./ton/dylan/tisch_jetzt.mp3",
@@ -73,13 +75,16 @@ const DATEIEN = [
   "./ton/dylan/z_40.mp3",
   "./ton/dylan/z_45.mp3",
   "./ton/dylan/z_5.mp3",
+  "./ton/dylan/z_eigen.mp3",
   "./ton/dylan/z_unbekannt.mp3",
   "./ton/dylan/zeit_frage.mp3",
   "./ton/dylan/zeit_hinweis.mp3",
   "./ton/dylan/zeit_jetzt.mp3",
+  "./ton/dylan/zeit_um.mp3",
   "./ton/sohee/bereit.mp3",
   "./ton/sohee/f_allein.mp3",
   "./ton/sohee/f_erst.mp3",
+  "./ton/sohee/f_gruppe.mp3",
   "./ton/sohee/f_zweit.mp3",
   "./ton/sohee/form_frage.mp3",
   "./ton/sohee/k_atmen.mp3",
@@ -119,6 +124,7 @@ const DATEIEN = [
   "./ton/sohee/o_mappe.mp3",
   "./ton/sohee/o_plakat.mp3",
   "./ton/sohee/ort_frage.mp3",
+  "./ton/sohee/plan_hinweis.mp3",
   "./ton/sohee/start_hallo.mp3",
   "./ton/sohee/tisch_ja.mp3",
   "./ton/sohee/tisch_jetzt.mp3",
@@ -133,10 +139,12 @@ const DATEIEN = [
   "./ton/sohee/z_40.mp3",
   "./ton/sohee/z_45.mp3",
   "./ton/sohee/z_5.mp3",
+  "./ton/sohee/z_eigen.mp3",
   "./ton/sohee/z_unbekannt.mp3",
   "./ton/sohee/zeit_frage.mp3",
   "./ton/sohee/zeit_hinweis.mp3",
   "./ton/sohee/zeit_jetzt.mp3",
+  "./ton/sohee/zeit_um.mp3",
   "./update.mjs"
 ];
 async function freigegeben() {

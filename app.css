@@ -231,6 +231,38 @@ h1, h2 { margin: 0; }
 .mini-grund { fill: none; stroke: var(--akzent-hell); stroke-width: 60; }
 .mini-rest { fill: none; stroke: var(--akzent); stroke-width: 60; transition: stroke-dashoffset 1s linear; }
 
+/* LiGa-Rückmeldung 11.12.: Haken setzt das Kind selbst (leeres Kästchen → ✓) */
+.plan-zeile { grid-template-columns: 48px 1fr auto; }
+.plan-haken {
+  width: 44px; height: 44px; padding: 0; border-radius: 10px; border: 2px solid var(--akzent);
+  background: var(--flaeche); color: transparent; font-size: 24px; font-weight: 700; line-height: 1;
+  transition: background 160ms ease, color 160ms ease;
+}
+.plan-haken.an { background: var(--akzent); color: #fff; }
+.plan-haken:disabled { border-color: var(--linie); cursor: default; }
+.plan-satz.zeit-um, .zeit-ende.zeit-um { color: var(--tinte); font-weight: 700; }
+/* Vor dem Start: Hinweis deutlich, offene Haken leuchten kurz, wenn „Los geht’s!“ zu früh getippt wird (Zero 11.12.) */
+.plan-satz.hinweis-satz { color: var(--tinte); font-size: 19px; font-weight: 700; }
+.plan-haken.hinweis { box-shadow: 0 0 0 5px var(--akzent-hell); border-width: 3px; transition: box-shadow 200ms ease; }
+/* Zeit: eigene Minuten eintippen (Zero 11.12.) */
+.eigen-zeit { display: flex; align-items: center; gap: 12px; background: var(--flaeche); border: 2px solid var(--akzent);
+  border-radius: var(--rund); padding: 10px 18px; font-size: 21px; }
+.eigen-zeit[hidden] { display: none; }
+.eigen-eingabe { width: 110px; min-height: 52px; font: inherit; font-size: 30px; font-weight: 700; text-align: center;
+  color: var(--akzent); border: 2px solid var(--linie); border-radius: 12px; background: var(--grund); -webkit-user-select: text; user-select: text; }
+.eigen-eingabe:focus { outline: 3px solid var(--akzent); outline-offset: 2px; }
+.eigen-zeit.falsch .eigen-eingabe { border-color: var(--gold); }
+/* Holen und Bereitmachen: gewählte Dinge und eine ruhige Sanduhr */
+.warte { display: flex; align-items: center; gap: 18px; background: var(--flaeche); border: 2px solid var(--linie);
+  border-radius: var(--rund); padding: 12px 18px; }
+.warte-dinge { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.warte-ding {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-height: 96px; padding: 10px 6px; border-radius: 14px; background: var(--akzent-hell); text-align: center;
+}
+.warte-text { font-size: 17px; line-height: 1.15; }
+.sanduhr svg { width: 128px; height: 128px; display: block; }
+
 /* ---------- Begleiter gestalten ---------- */
 .ansicht-gestalten {
   display: grid; grid-template-columns: 42% 1fr; gap: 24px; align-items: center;
@@ -250,6 +282,32 @@ h1, h2 { margin: 0; }
 .gestalt-knopf.gewaehlt { border-color: var(--akzent); background: var(--akzent-hell); box-shadow: inset 0 0 0 1px var(--akzent); }
 .gestalt-knopf.farb-knopf { width: 64px; height: 64px; border-radius: 50%; padding: 0; }
 .farb-punkt { width: 40px; height: 40px; border-radius: 50%; border: 3px solid; }
+/* Ton und Lautstärke bei der Stimme (LiGa-Rückmeldung 11.12.) */
+.gestalt-laut { display: flex; align-items: center; gap: 10px; margin-top: 10px; max-width: 420px; }
+.laut-wort { font-size: 16px; color: var(--leise); }
+.laut-regler.kopf-laut { flex: 0 0 130px; }   /* doppelte Klasse: schlägt .laut-regler { flex: 1 } weiter unten */
+/* mit dem Regler darf die Kopfzeile nicht breiter werden als der Schirm: die Schritte geben nach */
+.leiste { min-width: 0; }
+.leiste-schritt { flex: 0 1 auto; min-width: 56px; }
+.kopf { min-width: 0; }
+/* Menü (Zero 11.12.): drei gleich breite Knöpfe untereinander */
+.info.menue { min-width: min(380px, 90vw); }
+.info.menue .knopf { width: 100%; margin-left: 0; }
+.info.menue .knopf.haupt { align-self: stretch; margin-top: 4px; }
+.menue-knopf { font-size: 24px; }
+@media (max-width: 820px) {
+  .laut-regler.kopf-laut { flex-basis: 96px; }
+  .ansicht-schritt .leiste-schritt, .ansicht-plan .leiste-schritt { width: 84px; }
+  .leiste-name { font-size: 14px; }
+}
+.kopf-laut[hidden] { display: none; }
+/* Handy: kein Platz neben fünf Schritten; die Lautstärke bleibt bei der Stimme einstellbar */
+@media (max-width: 560px) { .laut-regler.kopf-laut { display: none; } }
+/* Eingabefeld der eigenen Zeit: ohne die kleinen Pfeiltasten, das Kind tippt die Zahl */
+.eigen-eingabe::-webkit-inner-spin-button, .eigen-eingabe::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.eigen-eingabe { -moz-appearance: textfield; appearance: textfield; }
+.gestalt-laut.aus .laut-wort, .gestalt-laut.aus .laut-regler { opacity: 0.45; }
+.laut-regler { flex: 1; min-width: 0; height: 44px; accent-color: var(--akzent); }
 
 /* ---------- Begleiter wählen, Tor ---------- */
 .ansicht-wahl, .ansicht-tor, .ansicht-zeit {

@@ -50,10 +50,11 @@
   "konz_machen": "Mach das jetzt bereit.",
   "konz_fertig": "Ist bereit.",
 
-  "form_frage": "Arbeitest du allein oder zu zweit?",
+  "form_frage": "Arbeitest du allein, zu zweit oder in der Gruppe?",
   "f_allein": "Ich arbeite allein.",
   "f_zweit": "Ich arbeite zu zweit.",
   "f_erst": "Erst allein, dann zu zweit.",
+  "f_gruppe": "Ich arbeite in der Gruppe.",
 
   "zeit_frage": "Wie lange dauert die Arbeitsphase?",
   "z_5": "5 Minuten",
@@ -64,10 +65,13 @@
   "z_30": "30 Minuten",
   "z_40": "40 Minuten",
   "z_45": "45 Minuten",
+  "z_eigen": "Andere Zeit",
   "z_unbekannt": "Weiß ich nicht",
   "zeit_hinweis": "Schau an die Tafel oder frag deine Lehrkraft.",
   "zeit_jetzt": "Jetzt weiß ich es.",
 
   "bereit": "Super. Du bist bereit. Jetzt beginnst du ruhig und konzentriert mit deiner Aufgabe.",
+  "plan_hinweis": "Setz bei jedem Punkt einen Haken, der bereit ist. Dann tippe auf „Los geht’s!“",
+  "zeit_um": "Die Zeit ist um. Leg deinen Stift hin.",
   "von_vorn": "Von vorn"
 }

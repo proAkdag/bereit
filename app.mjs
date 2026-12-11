@@ -1,7 +1,7 @@
 // Begleiter für die Arbeitsphase: Ein Maskottchen aus Code führt durch die fünf Bereiche der LiGa-Checkliste.
 // Es antwortet dem Kind (Zero 28.11.) und macht vor, was das Kind wählt: Die Dinge landen auf seinem Tisch,
 // am Ende arbeitet es so, wie das Kind arbeiten soll (schreiben, auf die Uhr schauen, abhaken).
-// Die App prüft nichts. Gespeichert wird nur auf dem Gerät: der gestaltete Begleiter, der Ton-Schalter, der letzte Plan.
+// Die App prüft nichts. Gespeichert wird nur auf dem Gerät: der gestaltete Begleiter, Ton und Lautstärke, der letzte Plan (mit Haken).
 import * as ton from './ton.mjs';
 import { erzeuge, dingBild, ARTEN, FARBEN } from './maskottchen.mjs';
 import { updateStarten, updateBanner, updateEintrag } from './update.mjs';
@@ -23,9 +23,9 @@ const BILD = {
   m_kopfhoerer: '🎧',
   o_heft: '📓', o_mappe: '🗂️', o_blatt: '📄', o_ipad: '📱', o_buch: '📖', o_plakat: '🪧', o_anders: '🚪',
   k_ruhig: '🤫', k_sicht: '🧱', k_hoer: '🎧', k_tisch: '🧹', k_trinken: '💧', k_atmen: '🌬️', k_nichts: '👌',
-  f_allein: '👤', f_zweit: '👥', f_erst: '👤👥',
+  f_allein: '👤', f_zweit: '👥', f_erst: '👤👥', f_gruppe: '👥👥',
   tisch_ja: '👍', tisch_nein: '🏃',
-  z_unbekannt: '❓',
+  z_unbekannt: '❓', z_eigen: '🔢',
 };
 const MINUTEN = { z_5: 5, z_10: 10, z_15: 15, z_20: 20, z_25: 25, z_30: 30, z_40: 40, z_45: 45 };
 // Was das Maskottchen bei einer Wahl tut
@@ -52,9 +52,9 @@ const SCHRITTE = {
   konz:     { sag: ['konz_frage'], wahl: 'mehr', bereich: 2, weiter: 'konz_machen', optionen: ['k_ruhig', 'k_sicht', 'k_hoer', 'k_tisch', 'k_trinken', 'k_atmen', 'k_nichts'],
               allein: 'k_nichts', ziel: { k_nichts: 'form' } },   // „nichts davon“ schließt die anderen aus (Prüfer C7)
   konz_machen: { sag: ['konz_machen'], bereich: 2, weiter: 'form', knopf: 'konz_fertig' },
-  form:     { sag: ['form_frage'], wahl: 'eins', bereich: 3, weiter: 'zeit', optionen: ['f_allein', 'f_zweit', 'f_erst'] },
+  form:     { sag: ['form_frage'], wahl: 'eins', bereich: 3, weiter: 'zeit', optionen: ['f_allein', 'f_zweit', 'f_erst', 'f_gruppe'] },
   zeit:     { sag: ['zeit_frage'], wahl: 'eins', bereich: 4, weiter: 'plan',
-              optionen: ['z_5', 'z_10', 'z_15', 'z_20', 'z_25', 'z_30', 'z_40', 'z_45', 'z_unbekannt'], ziel: { z_unbekannt: 'zeit_hinweis' } },
+              optionen: ['z_5', 'z_10', 'z_15', 'z_20', 'z_25', 'z_30', 'z_40', 'z_45', 'z_eigen', 'z_unbekannt'], ziel: { z_unbekannt: 'zeit_hinweis' } },
   zeit_hinweis: { sag: ['zeit_hinweis'], bereich: 4, weiter: 'zeit', knopf: 'zeit_jetzt' },
 };
 const ERSTER_SCHRITT = ['material', 'ort', 'konz', 'form', 'zeit'];
@@ -68,6 +68,9 @@ let antworten = {};
 let verlauf = [];
 let aendern = false;
 let endzeit = null, endzeitMinuten = 0;
+let abgehakt = new Set();   // Plan-Zeilen (Schritt-IDs), die das Kind selbst abgehakt hat (LiGa-Rückmeldung 11.12.)
+let zeitUmGemeldet = false; // der Begleiter hat auf das Zeitende schon reagiert (einmal je Endzeit)
+let planFuss = null;        // zeichnet Satz und Knöpfe des offenen Plans neu (beim Zeitende)
 
 const merke = {
   lies(k) { try { return localStorage.getItem(`liga-begleiter.${k}`); } catch { return null; } },
@@ -86,6 +89,7 @@ function baueMaskottchen() {
   mk?.stopp();
   mkBox = el('div', 'mk-box');
   mk = erzeuge(mkBox, gestalt.form, { pegel: ton.pegel, tisch: true, farbe: gestalt.farbe });
+  feierabendAn = false;
   mkBox.addEventListener('click', () => { const s = SCHRITTE[aktuell]; if (s) sprich(s.sag); });
 }
 let aktuell = null;
@@ -100,6 +104,9 @@ function zeigeWahl_(schritt, k, an, kachelEl) {
   if (k === 'k_atmen' && an) return mk.atme();
   // „nichts davon“: Lärm und Krümel verschwinden, sonst arbeitet der Begleiter später im Lärm
   if (k === 'k_nichts') { mk.ding('laerm', !an); mk.ding('unordnung', !an); return an && mk.nicke(0); }
+  // Arbeitsform: abgewählt räumt ihre Figuren weg, danach setzt die neue Wahl ihre (Reihenfolge: erst ab, dann an)
+  if (k.startsWith('f_') && !an) { mk.ding('partner', false); mk.ding('gruppe', false); return; }
+  if (k === 'f_gruppe' && an) { mk.ding('partner', true); mk.ding('gruppe', true); return mk.partnerGruss(); }
   if (k === 'f_erst' && an) { mk.ding('partner', true); return mk.nicke(0); }
   if (k === 'k_ruhig') return mk.ding('laerm', !an);
   if (k === 'k_tisch') return an ? mk.wische() : mk.ding('unordnung', true);
@@ -107,6 +114,7 @@ function zeigeWahl_(schritt, k, an, kachelEl) {
   if (k === 'f_allein' && an) { mk.ding('partner', false); return mk.nicke(0); }
   if (MINUTEN[k] && an) { mk.ding('uhr', true); return mk.zeit(MINUTEN[k]); }
   if (k === 'z_unbekannt' && an) { mk.ding('uhr', true); return mk.zeit(0); }
+  if (k === 'z_eigen' && an) { mk.ding('uhr', true); return mk.zeit(antworten.zeitEigen || 0); }
   if (an) mk.nicke(0);
 }
 
@@ -168,9 +176,26 @@ function tonSchalter() {
   return b;
 }
 
+// Lautstärke-Regler (bei der Stimme und in der Kopfzeile); regelt still, ohne Satz (Zero 11.12.)
+function lautRegler() {
+  const regler = el('input', 'laut-regler');
+  Object.assign(regler, { type: 'range', min: '0', max: '1.25', step: '0.05', value: String(ton.holeLautstaerke()) });
+  regler.setAttribute('aria-label', 'Lautstärke');
+  regler.addEventListener('input', () => ton.setzeLautstaerke(regler.value));
+  regler.addEventListener('change', () => { merke.schreib('lautstaerke', regler.value); });
+  return regler;
+}
+
+// Kopfzeile: Schritte, Ton-Schalter und, solange der Ton an ist, die Lautstärke (Zero 11.12.: „auch später einstellbar“)
 function kopfzeile(aktiv, fertig, offen) {
   const kopf = el('header', 'kopf');
-  kopf.append(schrittleiste(aktiv, fertig, offen), tonSchalter());
+  const schalter = tonSchalter();
+  const regler = lautRegler();          // still: beim Regeln wird kein Satz wiederholt (Zero 11.12.)
+  regler.classList.add('kopf-laut');
+  const zeige = () => { regler.hidden = !ton.istAn(); };
+  schalter.addEventListener('click', zeige);
+  zeige();
+  kopf.append(menueKnopf(), schrittleiste(aktiv, fertig, offen), regler, schalter);
   return kopf;
 }
 
@@ -205,7 +230,7 @@ function formBild(form, farbe) {
   return s;
 }
 
-function zeigeGestalten() {
+function zeigeGestalten({ zurueck = null } = {}) {
   const main = seite('ansicht-gestalten');
   const wahl = gestalt ? { ...gestalt } : { form: 'kiesel', farbe: 'petrol', stimme: 'sohee' };
   const vorschau = el('div', 'gestalt-vorschau');
@@ -271,16 +296,37 @@ function zeigeGestalten() {
   });
   const stimmen = gruppe('Stimme', STIMMEN.map((s) => s.id), 'stimme', (b, s) => {
     b.append(el('span', 'kachel-bild', '🔊'), el('span', 'gestalt-name', STIMMEN.find((x) => x.id === s).name));
-  }, (s) => { ton.setzeStimme(s); sprich(['wahl_ich']); });
+  }, (s) => { ton.setzeStimme(s); probeHoeren(); });
+  // Lautstärke gleich bei der Stimme (LiGa-Rückmeldung 11.12.). Ton aus bleibt Standard (Zero 28.11.): darum steht der
+  // Ton-Schalter daneben, sonst wäre der Regler stumm.
+  const laut = el('div', 'gestalt-laut');
+  const schalter = tonSchalter();
+  const regler = lautRegler();          // still wie in der Kopfzeile (Zero 11.12.); Probe nur beim Wählen der Stimme
+  laut.append(schalter, el('span', 'laut-wort', 'leise'), regler, el('span', 'laut-wort', 'laut'));
+  laut.querySelectorAll('.laut-wort').forEach((x) => x.setAttribute('aria-hidden', 'true'));
+  const zeigeAus = () => laut.classList.toggle('aus', !ton.istAn());   // Ton aus: Regler blass, aber bedienbar
+  schalter.addEventListener('click', zeigeAus);
+  zeigeAus();
+  stimmen.append(laut);
+  // Probe der Stimme; ist der Ton aus, zeigt der Schalter, wo man ihn anschaltet
+  function probeHoeren() {
+    if (ton.istAn()) return sprich(['wahl_ich']);
+    schalter.classList.add('hinweis');
+    setTimeout(() => schalter.classList.remove('hinweis'), 1200);
+  }
   rechts.append(formen, farben, stimmen);
 
   const fuss = el('footer', 'fuss');
-  fuss.append(knopf('Für Lehrkräfte', 'leise', zeigeInfo), knopf(TEXT.wahl_ja, 'haupt', () => {
+  // Mittendrin aus dem Menü: Zurück ohne Änderung, „Ja, mit dir“ führt mit allen Antworten an dieselbe Stelle
+  if (zurueck) fuss.append(knopf('← Zurück', 'neben', () => { vorschauMk?.stopp(); ton.setzeStimme(gestalt.stimme); zurueck(); }));
+  else fuss.append(knopf('Für Lehrkräfte', 'leise', zeigeInfo));
+  fuss.append(knopf(TEXT.wahl_ja, 'haupt', () => {
     gestalt = { ...wahl };
     merke.schreib('gestalt', JSON.stringify(gestalt));
     ton.setzeStimme(gestalt.stimme);
     vorschauMk?.stopp();
     baueMaskottchen();
+    if (zurueck) { szeneAufbauen(); return zurueck(); }
     verlauf = [];
     zeige('start');
   }));
@@ -302,9 +348,10 @@ function zeigeInfo() {
   box.setAttribute('aria-label', 'Für Lehrkräfte');
   box.innerHTML = `<h2>Für Lehrkräfte</h2>
     <p>Die App führt durch die fünf Punkte der Checkliste „Meine Arbeitsphase“: Material, Arbeitsort, Konzentration, Arbeitsform und Zeit.</p>
-    <p>Der Begleiter macht vor, was das Kind wählt, und zeigt am Ende, wie es arbeiten kann: ruhig schreiben, auf die Uhr schauen, Erledigtes abhaken.</p>
-    <p>Der Ton ist zu Beginn aus. Oben rechts lässt er sich anschalten; das iPad merkt sich die Wahl.</p>
-    <p>Die App prüft nichts und sendet nichts. Auf diesem iPad gespeichert werden nur der gestaltete Begleiter, der Ton-Schalter und der letzte Plan.</p>
+    <p>Der Begleiter macht vor, was das Kind wählt. Im Plan hakt das Kind jeden Punkt selbst ab; dann zeigt der Begleiter, wie es arbeiten kann: ruhig schreiben, auf die Uhr schauen, Erledigtes abhaken. Ist die Zeit um, legt er den Stift hin.</p>
+    <p>Über ☰ oben links kann das Kind jederzeit von vorn beginnen oder den Begleiter ändern; seine Antworten bleiben beim Ändern erhalten.</p>
+    <p>Der Ton ist zu Beginn aus. Oben rechts oder bei der Stimme lässt er sich anschalten, bei der Stimme auch die Lautstärke; das iPad merkt sich beides.</p>
+    <p>Die App prüft nichts und sendet nichts. Auf diesem iPad gespeichert werden nur der gestaltete Begleiter, Ton und Lautstärke und der letzte Plan mit seinen Haken.</p>
     <p>Eine neue Fassung lädt die App im Hintergrund. Benutzt wird sie erst nach „Aktualisieren“; das Banner dazu erscheint auf dem Startbildschirm.</p>`;
   const zu = knopf('Schließen', 'haupt', () => schleier.remove());
   box.append(updateBanner(), updateEintrag(), zu);
@@ -337,18 +384,58 @@ function gespeicherterPlan() {
   } catch { return null; }
 }
 
+// Die Szene so aufbauen, wie das Kind sie gewählt hat, ohne Flug (wieder geöffneter Plan, neuer Begleiter mittendrin)
+function szeneAufbauen() {
+  mk.leere();
+  for (const k of [...(antworten.material ?? []), ...(antworten.konz ?? [])]) if (DING[k]) mk.ding(DING[k], true);
+  if (['f_zweit', 'f_erst', 'f_gruppe'].some((k) => antworten.form?.has(k))) mk.ding('partner', true);
+  if (antworten.form?.has('f_gruppe')) mk.ding('gruppe', true);
+  if (antworten.zeit?.size && !antworten.zeit.has('z_unbekannt')) { mk.ding('uhr', true); mk.zeit(gewaehlteMinuten()); }
+}
+
+// Menü in der Kopfzeile (Zero 11.12.: „jederzeit von vorne starten oder mittendrin den Begleiter ändern“).
+// Das Fenster ist zugleich die Rückfrage: ein versehentlicher Tipp auf ☰ löscht nichts.
+function menueKnopf() {
+  const b = el('button', 'rund-knopf menue-knopf', '☰');
+  b.type = 'button';
+  b.setAttribute('aria-label', 'Menü');
+  b.addEventListener('click', zeigeMenue);
+  return b;
+}
+function zeigeMenue() {
+  const hier = aktuell;                          // wohin „Begleiter ändern“ zurückführt
+  const schleier = el('div', 'schleier');
+  const box = el('div', 'info menue');
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-label', 'Menü');
+  box.append(el('h2', '', 'Was möchtest du tun?'));
+  const zu = () => schleier.remove();
+  const zurueck = () => {
+    if (hier === 'plan') { aendern = true; zeigePlan(); }     // ohne den Verlauf zu verlängern
+    else if (hier === 'zeit') zeigeZeit();
+    else zeige(hier, { zurueck: true });
+  };
+  box.append(
+    knopf('Begleiter ändern', 'neben', () => { zu(); zeigeGestalten({ zurueck }); }),
+    knopf('Von vorn beginnen', 'neben', () => { zu(); verlauf = []; aendern = false; zeige('start'); }),
+    knopf('Weiter hier', 'haupt', zu),
+  );
+  schleier.append(box);
+  schleier.addEventListener('click', (e) => { if (e.target === schleier) zu(); });
+  document.body.append(schleier);
+  box.querySelector('.knopf.haupt').focus();
+}
+
 function planWiederherstellen(p) {
   antworten = {};
   for (const [k, v] of Object.entries(p.antworten ?? {})) antworten[k] = Array.isArray(v) ? new Set(v) : v;
   endzeitMinuten = gewaehlteMinuten();
   endzeit = new Date(p.endzeit);
-  // Die Szene so aufbauen, wie das Kind sie gewählt hatte, ohne Flug
-  mk.leere();
-  for (const k of [...(antworten.material ?? []), ...(antworten.konz ?? [])]) if (DING[k]) mk.ding(DING[k], true);
-  if (antworten.form?.has('f_zweit')) mk.ding('partner', true);
-  if (endzeitMinuten) { mk.ding('uhr', true); mk.zeit(endzeitMinuten); }
+  szeneAufbauen();
+  abgehakt = new Set(p.abgehakt ?? []);          // Pläne vor dem 11.12. kennen keine Haken: dann ist noch nichts abgehakt
   verlauf = ['start', 'material', 'ort', 'konz', 'form', 'zeit'];
-  gelobterPlan = JSON.stringify(planZeilen().map((z) => z.werte));   // schon einmal gelobt: wieder geöffnet wird still weitergearbeitet
+  gelobterPlan = planStand();   // schon einmal gelobt: wieder geöffnet wird still weitergearbeitet
   zeigePlan();
 }
 
@@ -357,11 +444,12 @@ function zeige(id, { zurueck = false } = {}) {
   if (id === 'plan') return zeigePlan();
   const s = SCHRITTE[id];
   aktuell = id;
-  if (id === 'start' && !aendern) { antworten = {}; endzeit = null; endzeitMinuten = 0; gelobterPlan = null; mk.leere(); mk.ruhe(); }
+  if (id === 'start' && !aendern) { antworten = {}; endzeit = null; endzeitMinuten = 0; gelobterPlan = null; abgehakt = new Set(); mk.leere(); mk.ruhe(); }
   // „Weiß ich nicht“ gilt nur bis zum Hinweis; zurück bei der Zeit wird neu gewählt (Prüfer A1)
   if (id === 'zeit' && antworten.zeit?.has('z_unbekannt')) antworten.zeit.clear();
   if (!zurueck) verlauf.push(id);
   const main = seite(`ansicht-schritt schritt-${id}`);
+  setzeFeierabend(false);
   mk.arbeite(null);
   mk.freue(false);
   mk.neige(SCHRITTE[id].wahl ? 0.6 : 0);
@@ -384,6 +472,9 @@ function zeige(id, { zurueck = false } = {}) {
   nochmal.addEventListener('click', () => sprich(s.sag));
   blase.append(nochmal);
   rechts.append(blase);
+  // Holen und Bereitmachen: was gewählt wurde, als Bild, dazu die Sanduhr (LiGa-Rückmeldung 11.12.)
+  if (id === 'holen') rechts.append(wartefeld([...(antworten.material ?? [])]));
+  if (id === 'konz_machen') rechts.append(wartefeld([...(antworten.konz ?? [])].filter((k) => k !== 'k_nichts')));
 
   const fuss = el('footer', 'fuss');
   const zurueckKnopf = knopf('← Zurück', 'neben', geheZurueck);
@@ -406,11 +497,31 @@ function zeige(id, { zurueck = false } = {}) {
     feld.style.setProperty('--spalten', n <= 4 ? n : n <= 8 ? 4 : 5);
     main.classList.toggle('viele', n > 8);
     feld.setAttribute('role', mehr ? 'group' : 'radiogroup');
+    // Zeit: „Andere Zeit“ öffnet ein Feld zum Eintippen der Minuten (Zero 11.12.)
+    let eigen = null;
+    const eigenGueltig = () => !gew.has('z_eigen') || eigeneOk(antworten.zeitEigen);
+    if (id === 'zeit') {
+      eigen = el('label', 'eigen-zeit');
+      const eingabe = el('input', 'eigen-eingabe');
+      Object.assign(eingabe, { type: 'number', min: '1', max: '120', step: '1', inputMode: 'numeric', placeholder: '–' });
+      if (eigeneOk(antworten.zeitEigen)) eingabe.value = String(antworten.zeitEigen);
+      eingabe.addEventListener('input', () => {
+        const n = Number(eingabe.value);
+        antworten.zeitEigen = eigeneOk(n) ? n : null;
+        eigen.classList.toggle('falsch', eingabe.value !== '' && !eigeneOk(n));
+        if (eigeneOk(n)) mk.zeit(n);
+        pruefeWeiter();
+      });
+      eigen.append(el('span', 'eigen-wort', 'Meine Zeit:'), eingabe, el('span', 'eigen-wort', 'Minuten'));
+      eigen.hidden = !gew.has('z_eigen');
+      eigen.eingabe = eingabe;
+    }
     const weiter = knopf('Weiter →', 'haupt', () => {
       if (!gew.size) { sprich(s.sag); feld.classList.add('hinweis'); setTimeout(() => feld.classList.remove('hinweis'), 900); return; }
+      if (!eigenGueltig()) { eigen.classList.add('falsch'); eigen.eingabe.focus(); return; }
       zeige(ziel(gew));
     });
-    const pruefeWeiter = () => (gew.size ? weiter.removeAttribute('aria-disabled') : weiter.setAttribute('aria-disabled', 'true'));
+    const pruefeWeiter = () => (gew.size && eigenGueltig() ? weiter.removeAttribute('aria-disabled') : weiter.setAttribute('aria-disabled', 'true'));
     for (const o of s.optionen) {
       const kEl = kachel(o, gew.has(o), mehr, () => {
         const vorher = new Set(gew);
@@ -424,11 +535,17 @@ function zeige(id, { zurueck = false } = {}) {
         });
         pruefeWeiter();
         for (const k of new Set([...vorher, ...gew])) if (vorher.has(k) !== gew.has(k)) zeigeWahl_(id, k, gew.has(k), kEl);
+        if (eigen) {
+          eigen.hidden = !gew.has('z_eigen');
+          if (o === 'z_eigen' && gew.has(o)) eigen.eingabe.focus();
+          pruefeWeiter();
+        }
         if (gew.has(o)) sprich([o]);
       });
       feld.append(kEl);
     }
     rechts.append(feld);
+    if (eigen) rechts.append(eigen);
     pruefeWeiter();
     fuss.append(weiter);
     ton.vorladen(s.optionen);
@@ -456,9 +573,206 @@ function geheZurueck() {
   zeige(vorher, { zurueck: true });
 }
 
+// Ein gewähltes Ding als Chip mit Bild (Plan, Wartefeld)
+function chip(k, text) {
+  const c = el('span', 'plan-chip');
+  if (mitZeichnung(k)) c.append(dingBild(DING[k]));
+  else if (BILD[k] && !MINUTEN[k] && k !== 'z_eigen') c.append(el('span', 'plan-chip-bild', BILD[k]));
+  c.append(document.createTextNode(text));
+  return c;
+}
+
+function wartefeld(schluessel) {
+  const feld = el('div', 'warte');
+  const dinge = el('div', 'warte-dinge');
+  // Gleiche kleine Karten wie die Kacheln der Wahl (großes Bild, Wort darunter), nicht lose Chips (Zero 11.12.)
+  for (const k of schluessel) {
+    const karte = el('span', 'warte-ding');
+    const bild = mitZeichnung(k) ? el('span', 'kachel-ding') : el('span', 'kachel-bild', BILD[k] ?? '');
+    if (mitZeichnung(k)) bild.append(dingBild(DING[k]));
+    bild.setAttribute('aria-hidden', 'true');
+    karte.append(bild, el('span', 'warte-text', TEXT[k].replace(/\.$/, '')));
+    dinge.append(karte);
+  }
+  feld.append(dinge, sanduhr());
+  return feld;
+}
+
+// Sanduhr: der Sand rinnt ruhig durch, dann dreht sie sich um. Kein Countdown, keine Zahl: sie zeigt nur „ich warte“.
+function sanduhr() {
+  const huelle = el('span', 'sanduhr');
+  huelle.setAttribute('aria-hidden', 'true');
+  // Gestalt wie die übrigen Zeichnungen (Zero 11.12.: „einstimmig mit dem restlichen Design“): runde Formen, Kontur
+  // #33414a, weißes Glas wie das Zifferblatt der Uhr, Kappen in Petrol, Sand im hellen Petrol der Uhrscheibe
+  const glas = 'M-26,-38 L26,-38 C26,-12 7,-6 7,0 C7,6 26,12 26,38 L-26,38 C-26,12 -7,6 -7,0 C-7,-6 -26,-12 -26,-38Z';
+  const id = `sanduhr-glas-${Math.random().toString(36).slice(2, 8)}`;
+  // quadratische Fläche: beim Umdrehen steht die Sanduhr kurz quer und darf nicht abgeschnitten werden (Zero 11.12.)
+  // Zwei Kolben (oben A, unten B in Sanduhr-Koordinaten); jeder hat seine eigene Klammer, damit Sand nie durch den Hals
+  // „durchscheint“. Kein Lichtglanz: er sprang oder stand falsch im Raum (Zero 11.12.: „entweder weg oder richtig“).
+  const kolbenA = 'M-26,-38 L26,-38 C26,-12 7,-6 7,0 L-7,0 C-7,-6 -26,-12 -26,-38Z';
+  const kolbenB = 'M-26,38 L26,38 C26,12 7,6 7,0 L-7,0 C-7,6 -26,12 -26,38Z';
+  huelle.innerHTML = `<svg viewBox="-64 -64 128 128"><defs>
+      <clipPath id="${id}-a"><path d="${kolbenA}"/></clipPath><clipPath id="${id}-b"><path d="${kolbenB}"/></clipPath>
+      <clipPath id="${id}"><path d="${glas}"/></clipPath></defs>
+    <g class="sanduhr-dreh">
+      <path d="${glas}" fill="#ffffff"/>
+      <path class="sand-a" fill="#9cc9c3" clip-path="url(#${id}-a)"/>
+      <path class="sand-b" fill="#9cc9c3" clip-path="url(#${id}-b)"/>
+      <g class="sand-koerner" fill="#7fb8b1" clip-path="url(#${id})"></g>
+      <path d="${glas}" fill="none" stroke="#33414a" stroke-width="3" stroke-linejoin="round"/>
+      <rect x="-32" y="-48" width="64" height="12" rx="6" fill="#2f6f73" stroke="#33414a" stroke-width="3"/>
+      <rect x="-32" y="36" width="64" height="12" rx="6" fill="#2f6f73" stroke="#33414a" stroke-width="3"/>
+    </g>
+  </svg>`;
+  const $s = (sel) => huelle.querySelector(sel);
+  const dreh = $s('.sanduhr-dreh'), koernerG = $s('.sand-koerner');
+  const sandEl = [$s('.sand-a'), $s('.sand-b')];
+
+  // ---- Geometrie: Kolben als Vieleck (Bézier abgetastet), Fläche unter einer waagerechten Linie ----
+  const bezier = (p0, p1, p2, p3, n) => Array.from({ length: n }, (_, i) => {
+    const t = (i + 1) / n, u = 1 - t;
+    return [u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+      u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]];
+  });
+  const kolbenPunkte = (s) => [[-26, -38 * s], [26, -38 * s], ...bezier([26, -38 * s], [26, -12 * s], [7, -6 * s], [7, 0], 14),
+    [-7, 0], ...bezier([-7, 0], [-7, -6 * s], [-26, -12 * s], [-26, -38 * s], 14).slice(0, -1)];
+  const KOLBEN = [kolbenPunkte(1), kolbenPunkte(-1)];               // A oben (y < 0), B unten (y > 0)
+  const flaeche = (pts) => Math.abs(pts.reduce((s, p, i) => { const q = pts[(i + 1) % pts.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+  // Teil des Vielecks mit p·g ≥ d (Sutherland-Hodgman an einer Halbebene): dort liegt der Sand
+  const schneide = (pts, g, d) => {
+    const aus = [];
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[(i + 1) % pts.length];
+      const vp = p[0] * g[0] + p[1] * g[1] - d, vq = q[0] * g[0] + q[1] * g[1] - d;
+      if (vp >= 0) aus.push(p);
+      if ((vp >= 0) !== (vq >= 0)) { const t = vp / (vp - vq); aus.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+    }
+    return aus;
+  };
+  // Höhe d der Sandoberfläche (gemessen längs der Schwerkraft g), so dass genau die Menge v im Kolben liegt
+  const pegel = (pts, g, v) => {
+    const vs = pts.map((p) => p[0] * g[0] + p[1] * g[1]);
+    let lo = Math.min(...vs), hi = Math.max(...vs);
+    for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (flaeche(schneide(pts, g, m)) > v) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  };
+  const VOLL = flaeche(KOLBEN[0]) * 0.62;                           // Sandmenge: gut halb voll, wie bei echten Sanduhren
+
+  // ---- Zustand: Sandmenge je Kolben, Kegel/Mulde je Kolben, Drehwinkel (zählt weiter, springt nie zurück) ----
+  const menge = [VOLL, 0], form = [0, 0];
+  let winkel = 0, phase = 'rinnt', phaseZeit = 0;
+  const RINNT = 6, HAELT = 0.5, DREHT = 1.1;                       // Sekunden: Durchlauf, Ruhe, Umdrehen
+  const RATE = VOLL / RINNT;
+
+  // Sandoberfläche als Fläche zeichnen: waagerecht in der Welt, mit Kegel (form > 0) oder Mulde (form < 0) über dem Hals
+  const zeichneSand = (i, g, d) => {
+    if (menge[i] < VOLL * 0.004) { sandEl[i].setAttribute('d', ''); return d; }
+    const t = [-g[1], g[0]], W = 22, k = form[i];
+    const punkte = [];
+    for (let u = -60; u <= 60; u += 4) {
+      // Kegel (k > 0): breiter Hügel, im Mittel null, die Menge bleibt gleich. Mulde (k < 0): flache Fläche mit kleinem
+      // Trichter genau über dem Hals, wie bei echtem Sand (Zero 11.12.: „physikalisch genau“)
+      const r = Math.min(1, Math.abs(u) / W);
+      const h = k >= 0 ? d - k * (1 - 3 * r * r) : d - k * Math.max(0, 1 - Math.abs(u) / 9) ** 1.6;
+      punkte.push([t[0] * u + g[0] * h, t[1] * u + g[1] * h]);
+    }
+    punkte.push([t[0] * 60 + g[0] * (d + 120), t[1] * 60 + g[1] * (d + 120)], [t[0] * -60 + g[0] * (d + 120), t[1] * -60 + g[1] * (d + 120)]);
+    sandEl[i].setAttribute('d', 'M' + punkte.map((p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' L') + 'Z');
+    return d;
+  };
+  // Oberfläche an der Stelle u (quer zur Schwerkraft) für die Landung der Körner
+  const oberflaeche = (i, d, u) => { const r = Math.min(1, Math.abs(u) / 22); return d - form[i] * (1 - 3 * r * r); };
+
+  // Sandkörner (Zero 11.12.: „wirklich Sandkörner, die da runterprasseln“): fallen aus dem Hals in Richtung der Schwerkraft,
+  // werden schneller und verschwinden auf der Oberfläche des unteren Kolbens; ein fester Vorrat an Kreisen
+  const NS = 'http://www.w3.org/2000/svg';
+  const koerner = Array.from({ length: 28 }, () => {
+    const c = document.createElementNS(NS, 'circle');
+    c.setAttribute('r', (1.1 + Math.random() * 0.7).toFixed(2));
+    c.setAttribute('opacity', 0);
+    koernerG.append(c);
+    return { c, an: false, x: 0, y: 0, vx: 0, vy: 0, ziel: 1 };
+  });
+  let bisKorn = 0;
+
+  const schritt = (dt) => {
+    // Phasen: rinnen, bis oben leer ist · kurz ruhen · um 180° weiterdrehen (der Sand bleibt dabei liegen, wo die Schwerkraft ihn hält)
+    phaseZeit += dt;
+    const oben = Math.cos(winkel) > 0 ? 0 : 1;                       // welcher Kolben gerade oben ist
+    if (phase === 'rinnt' && menge[oben] < VOLL * 0.002) { phase = 'ruht'; phaseZeit = 0; }
+    else if (phase === 'ruht' && phaseZeit >= HAELT) { phase = 'dreht'; phaseZeit = 0; }
+    let aktuellW = winkel;
+    if (phase === 'dreht') {
+      const f = Math.min(1, phaseZeit / DREHT);
+      aktuellW = winkel + f * f * (3 - 2 * f) * Math.PI;            // weich anfahren und abbremsen
+      if (f >= 1) { winkel += Math.PI; aktuellW = winkel; phase = 'rinnt'; phaseZeit = 0; }
+    }
+    dreh.setAttribute('transform', `rotate(${(aktuellW * 180 / Math.PI % 360).toFixed(2)})`);
+    // Schwerkraft in Sanduhr-Koordinaten
+    const g = [Math.sin(aktuellW), Math.cos(aktuellW)];
+    const hoch = g[1] > 0 ? 0 : 1, tief = 1 - hoch;                 // A liegt oben, wenn die Schwerkraft zu +y zeigt
+    const d = [pegel(KOLBEN[0], g, menge[0]), pegel(KOLBEN[1], g, menge[1])];
+    // Es rinnt, solange oben Sand am Hals liegt (Hals = Ursprung, liegt im Sand, wenn 0 ≥ d) und die Uhr nicht zu schräg steht
+    const steil = Math.max(0, Math.min(1, (Math.abs(g[1]) - 0.25) / 0.5));
+    const fluss = menge[hoch] > 0 && 0 >= d[hoch] - 1.5 ? RATE * steil : 0;
+    const fliesst = Math.min(menge[hoch], fluss * dt);
+    menge[hoch] -= fliesst; menge[tief] += fliesst;
+    // Kegel unten wächst, Mulde oben sinkt, solange es rinnt; beim Kippen rutscht beides glatt
+    const ziel = (i) => {
+      if (phase === 'dreht') return 0;
+      const anteil = Math.min(1, menge[i] / (VOLL * 0.18));
+      if (i === tief) return 5.5 * anteil;
+      return fluss > 0 ? -4.5 * anteil : form[i];
+    };
+    for (const i of [0, 1]) form[i] += (ziel(i) - form[i]) * Math.min(1, dt * (phase === 'dreht' ? 4 : 1.6));
+    zeichneSand(0, g, d[0]); zeichneSand(1, g, d[1]);
+
+    // Körner: Nachschub im Takt des Flusses, Flug längs g, Landung auf der Oberfläche des unteren Kolbens
+    bisKorn -= dt;
+    if (fluss > 0 && fliesst > 0 && bisKorn <= 0) {
+      const k = koerner.find((x) => !x.an);
+      const t = [-g[1], g[0]], quer = (Math.random() - 0.5) * 2.2;
+      if (k) Object.assign(k, { an: true, ziel: tief, x: t[0] * quer + g[0] * 0.5, y: t[1] * quer + g[1] * 0.5,
+        vx: t[0] * (Math.random() - 0.5) * 6 + g[0] * (14 + Math.random() * 8), vy: t[1] * (Math.random() - 0.5) * 6 + g[1] * (14 + Math.random() * 8) });
+      bisKorn = (0.03 + Math.random() * 0.03) / Math.max(0.3, steil);
+    }
+    for (const k of koerner) {
+      if (!k.an) continue;
+      k.vx += g[0] * 320 * dt; k.vy += g[1] * 320 * dt;
+      k.x += k.vx * dt; k.y += k.vy * dt;
+      const v = k.x * g[0] + k.y * g[1], u = -k.x * g[1] + k.y * g[0];
+      const boden = menge[k.ziel] < VOLL * 0.004 ? 60 : oberflaeche(k.ziel, d[k.ziel], u);
+      if (v >= boden || v > 60) { k.an = false; k.c.setAttribute('opacity', 0); continue; }
+      k.c.setAttribute('cx', k.x.toFixed(2)); k.c.setAttribute('cy', k.y.toFixed(2)); k.c.setAttribute('opacity', 1);
+    }
+  };
+
+  const ruhig = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const start = performance.now();
+  let letzt = start;
+  const bild = (jetzt) => {
+    if (!huelle.isConnected && jetzt - start > 500) return;   // Seite gewechselt: Schleife endet
+    const dt = Math.min(0.05, (jetzt - letzt) / 1000);
+    letzt = jetzt;
+    schritt(dt);
+    requestAnimationFrame(bild);
+  };
+  if (ruhig) { menge[0] = menge[1] = VOLL / 2; form[1] = 4; schritt(0); }
+  else { schritt(0); requestAnimationFrame(bild); }
+  return huelle;
+}
+
 // ---------- Mein Plan ----------
 const uhrzeit = (d) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-const gewaehlteMinuten = () => MINUTEN[[...(antworten.zeit ?? [])][0]] ?? 0;
+// Eigene Zeit (Zero 11.12.: „Feld selber eintippen … falls es eine andere Zeit ist“): 1 bis 120 Minuten
+const eigeneOk = (n) => Number.isInteger(n) && n >= 1 && n <= 120;
+const gewaehlteMinuten = () => {
+  const k = [...(antworten.zeit ?? [])][0];
+  if (k === 'z_eigen') return eigeneOk(antworten.zeitEigen) ? antworten.zeitEigen : 0;
+  return MINUTEN[k] ?? 0;
+};
+// Stand des Plans: die Antworten samt eigener Minutenzahl (sonst gälte ein geänderter Wert als „schon gestartet“)
+const planStand = () => JSON.stringify([planZeilen().map((z) => z.werte), antworten.zeitEigen ?? null]);
 
 function planZeilen() {
   const z = (sid) => [...(antworten[sid] ?? [])];
@@ -469,8 +783,9 @@ function planZeilen() {
     { bereich: 1, schritt: 'ort', werte: z('ort') },
     { bereich: 2, schritt: 'konz', werte: z('konz') },
     { bereich: 3, schritt: 'form', werte: z('form') },
-    { bereich: 4, schritt: 'zeit', werte: zeit && MINUTEN[zeit] ? [zeit] : [], zusatz: endzeit ? `bis etwa ${uhrzeit(endzeit)} Uhr` : '' },
-  ].map((zeile) => ({ ...zeile, texte: zeile.werte.map(t) }));
+    { bereich: 4, schritt: 'zeit', werte: zeit && (MINUTEN[zeit] || (zeit === 'z_eigen' && eigeneOk(antworten.zeitEigen))) ? [zeit] : [],
+      zusatz: endzeit ? `bis etwa ${uhrzeit(endzeit)} Uhr` : '' },
+  ].map((zeile) => ({ ...zeile, texte: zeile.werte.map((k) => (k === 'z_eigen' ? `${antworten.zeitEigen} Minuten` : t(k))) }));
 }
 
 let hauptVerlauf = [];
@@ -482,16 +797,15 @@ function zeigePlan() {
   else { verlauf.push('plan'); hauptVerlauf = [...verlauf]; }
   aendern = false;
   // Endzeit nur neu, wenn die Dauer neu gewählt wurde (Prüfer A3)
-  if (gewaehlteMinuten() !== endzeitMinuten || !endzeit) {
-    endzeitMinuten = gewaehlteMinuten();
-    endzeit = endzeitMinuten ? new Date(Date.now() + endzeitMinuten * 60000) : null;
-  }
-  merke.schreib('plan', JSON.stringify({ antworten: Object.fromEntries(Object.entries(antworten).map(([k, v]) => [k, v instanceof Set ? [...v] : v])),
-    endzeit: endzeit?.getTime() ?? null }));
+  // Die Zeit läuft erst ab „Los geht’s!“ (Zero 11.12.); ein geänderter Plan muss neu gestartet werden
+  if (planStand() !== gelobterPlan) { endzeit = null; endzeitMinuten = gewaehlteMinuten(); }
   const main = seite('ansicht-plan');
   const zeilen = planZeilen();
+  for (const z of zeilen) if (!z.werte.length) abgehakt.delete(z.schritt);   // offene Zeilen lassen sich nicht abhaken
+  speicherePlan();
   const offen = zeilen.filter((z) => !z.werte.length).map((z) => z.bereich);
   const fertig = offen.length === 0;
+  const alleAbgehakt = () => fertig && zeilen.every((z) => abgehakt.has(z.schritt));
 
   const rechts = el('section', 'rechts');
   const karte = el('div', 'plan');
@@ -501,23 +815,35 @@ function zeigePlan() {
     const b = BEREICHE[zeile.bereich];
     const li = el('li', 'plan-zeile');
     li.classList.toggle('offen', !zeile.werte.length);
-    const haken = el('span', 'plan-haken', zeile.werte.length ? '✓' : '');
-    haken.setAttribute('aria-hidden', 'true');
+    // Das Kind hakt selbst ab, als Bestätigung, dass der Punkt bereit ist (LiGa-Rückmeldung 11.12.)
+    const haken = el('button', 'plan-haken', '✓');
+    haken.type = 'button';
+    haken.setAttribute('role', 'checkbox');
+    haken.setAttribute('aria-label', `${b.titel} abhaken`);
+    const zeichneHaken = () => {
+      const an = abgehakt.has(zeile.schritt);
+      haken.classList.toggle('an', an);
+      haken.setAttribute('aria-checked', String(an));
+    };
+    if (!zeile.werte.length) haken.disabled = true;
+    haken.addEventListener('click', () => {
+      if (abgehakt.has(zeile.schritt)) abgehakt.delete(zeile.schritt); else abgehakt.add(zeile.schritt);
+      zeichneHaken();
+      speicherePlan();
+      if (abgehakt.has(zeile.schritt)) mk.nicke(0);
+      pruefeBereit();
+    });
+    zeichneHaken();
     // Prüfer D1 (Zero 28.11.: ja): Zeile antippen → der Begleiter liest die Antworten mit ihren eigenen Sätzen vor
     const mitteEl = el('button', 'plan-mitte');
     mitteEl.type = 'button';
     mitteEl.setAttribute('aria-label', `${b.titel} vorlesen`);
-    mitteEl.addEventListener('click', () => liesZeile(li, zeile.werte));
+    // eine eingetippte Zeit hat keine Tonspur (jede Zahl wäre eine eigene): die Zeile liest dann nichts vor
+    mitteEl.addEventListener('click', () => liesZeile(li, zeile.werte.filter((k) => k !== 'z_eigen')));
     mitteEl.append(el('span', 'plan-bereich', `${b.bild} ${b.titel}`));
     const werte = el('span', 'plan-werte');
     if (zeile.werte.length) {
-      zeile.werte.forEach((k, i) => {
-        const chip = el('span', 'plan-chip');
-        if (mitZeichnung(k)) chip.append(dingBild(DING[k]));
-        else if (BILD[k] && !MINUTEN[k]) chip.append(el('span', 'plan-chip-bild', BILD[k]));
-        chip.append(document.createTextNode(zeile.texte[i]));
-        werte.append(chip);
-      });
+      zeile.werte.forEach((k, i) => werte.append(chip(k, zeile.texte[i])));
     } else werte.textContent = 'noch offen';
     mitteEl.append(werte);
     if (zeile.zusatz) {
@@ -528,41 +854,107 @@ function zeigePlan() {
     const aendernKnopf = el('button', 'plan-aendern', 'ändern');
     aendernKnopf.type = 'button';
     aendernKnopf.setAttribute('aria-label', `${b.titel} ändern`);
-    aendernKnopf.addEventListener('click', () => { aendern = true; verlauf = ['plan']; zeige(zeile.schritt); });
+    // Geändert heißt: neu prüfen, also neu abhaken
+    aendernKnopf.addEventListener('click', () => { abgehakt.delete(zeile.schritt); aendern = true; verlauf = ['plan']; zeige(zeile.schritt); });
     li.append(haken, mitteEl, aendernKnopf);
     liste.append(li);
   }
   karte.append(liste);
-  karte.append(el('p', 'plan-satz', fertig
-    ? 'Ich bin bereit, wenn ich alle Punkte abgehakt habe. Dann beginne ich ruhig und konzentriert mit meiner Aufgabe.'
-    : 'Ein Punkt ist noch offen. Tippe auf „ändern“.'));
+  const stand = planStand();
+  // Losgegangen ist es, wenn das Kind „Los geht’s!“ getippt hat (einmal je Plan; ein wieder geöffneter Plan läuft weiter)
+  const gestartet = () => stand === gelobterPlan;
+  const satz = el('p', 'plan-satz');
+  karte.append(satz);
   rechts.append(karte);
-
   const fuss = el('footer', 'fuss');
-  fuss.append(knopf('← Zurück', 'neben', geheZurueck));
-  if (endzeit && fertig) fuss.append(knopf('Zeit im Blick', 'neben', zeigeZeit));
-  fuss.append(knopf(TEXT.von_vorn, 'haupt', () => { verlauf = []; zeige('start'); }));
   rechts.append(fuss);
 
   main.append(kopfzeile(BEREICHE.length, true, offen), figurSpalte(), rechts);
-  // Erst freuen (nur wenn alles steht, Prüfer A5), dann vormachen, wie gearbeitet wird
   const flaeche = FLAECHE[[...(antworten.ort ?? [])][0]] ?? null;
   mk.neige(0);
-  // Gelobt wird einmal je Plan: zurück aus „Zeit im Blick“ oder „ändern“ ohne Änderung arbeitet der Begleiter still weiter (Zero 28.11.)
-  const stand = JSON.stringify(planZeilen().map((z) => z.werte));
-  const schonGelobt = stand === gelobterPlan;
-  if (fertig) gelobterPlan = stand;
-  if (fertig && schonGelobt) {
-    mk.freue(false);
-    mk.arbeite(flaeche);
-  } else if (fertig) {
+  setzeFeierabend(false);
+
+  // Zero 11.12.: „am Ende fehlte mir eine Es-geht-los-Taste … unklar, dass man erst abhaken muss“.
+  // Vor dem Start: Hinweis (Satz + gesprochen), „Los geht’s!“ erst nach allen Haken aktiv; danach Zeit im Blick, Von vorn.
+  let losKnopf = null;
+  function zeichneFuss() {
+    fuss.replaceChildren(knopf('← Zurück', 'neben', geheZurueck));
+    satz.classList.remove('zeit-um', 'hinweis-satz');
+    if (zeitIstUm()) { satz.textContent = TEXT.zeit_um; satz.classList.add('zeit-um'); }
+    else if (!fertig) satz.textContent = 'Ein Punkt ist noch offen. Tippe auf „ändern“.';
+    else if (gestartet()) satz.textContent = 'Ich bin bereit, wenn ich alle Punkte abgehakt habe. Dann beginne ich ruhig und konzentriert mit meiner Aufgabe.';
+    else { satz.textContent = TEXT.plan_hinweis; satz.classList.add('hinweis-satz'); }
+    if (gestartet() || zeitIstUm()) {
+      if (endzeit && fertig) fuss.append(knopf('Zeit im Blick', 'neben', zeigeZeit));
+      fuss.append(knopf(TEXT.von_vorn, 'haupt', () => { verlauf = []; zeige('start'); }));
+      losKnopf = null;
+    } else {
+      losKnopf = knopf(TEXT.los, 'haupt', starte);
+      fuss.append(losKnopf);
+      pruefeBereit();
+    }
+  }
+  // Haken gesetzt oder gelöst: nur der Knopf ändert sich
+  function pruefeBereit() {
+    if (!losKnopf) return;
+    if (alleAbgehakt()) losKnopf.removeAttribute('aria-disabled'); else losKnopf.setAttribute('aria-disabled', 'true');
+  }
+  function starte() {
+    if (!alleAbgehakt()) {                       // noch nicht alles abgehakt: zeigen, wo, und es noch einmal sagen
+      liste.querySelectorAll('.plan-haken:not(.an)').forEach((h) => h.classList.add('hinweis'));
+      setTimeout(() => liste.querySelectorAll('.plan-haken.hinweis').forEach((h) => h.classList.remove('hinweis')), 1200);
+      sprich(['plan_hinweis']);
+      return;
+    }
+    gelobterPlan = stand;
+    endzeitMinuten = gewaehlteMinuten();
+    endzeit = endzeitMinuten ? new Date(Date.now() + endzeitMinuten * 60000) : null;
+    zeitUmGemeldet = false;
+    aendern = true;                              // neu zeichnen (jetzt mit „bis etwa … Uhr“), ohne den Verlauf zu verlängern
+    zeigePlan();
+    mk.arbeite(null);
     mk.freue(true);
-    ton.sage(['bereit']).then(() => { if (aktuell === 'plan') { mk.freue(false); mk.arbeite(flaeche); } });
-  } else {
+    ton.sage(['bereit']).then(() => { if (aktuell === 'plan' && !zeitIstUm()) { mk.freue(false); mk.arbeite(flaeche); } });
+  }
+  zeichneFuss();
+  planFuss = zeichneFuss;
+  if (zeitIstUm()) pruefeZeit();
+  else if (fertig && gestartet()) { mk.freue(false); mk.arbeite(flaeche); }
+  else {
     mk.freue(false);
-    mk.schaue(0.8, 0.2);
+    mk.arbeite(null);
+    mk.schaue(0.8, 0.2);                         // schaut auf die Liste: da ist noch etwas abzuhaken
+    if (fertig) sprich(['plan_hinweis']);
   }
 }
+
+function speicherePlan() {
+  merke.schreib('plan', JSON.stringify({ antworten: Object.fromEntries(Object.entries(antworten).map(([k, v]) => [k, v instanceof Set ? [...v] : v])),
+    endzeit: endzeit?.getTime() ?? null, abgehakt: [...abgehakt] }));
+}
+
+// ---------- Zeit ist um: der Begleiter legt den Stift hin und schaut auf (LiGa-Rückmeldung 11.12.) ----------
+// Als Zustand geprüft, nicht als Wecker: Ein gesperrtes iPad verpasst sonst das Ende. Greift im Plan und in „Zeit im Blick“.
+const zeitIstUm = () => !!endzeit && Date.now() >= endzeit.getTime();
+let feierabendAn = false;
+function setzeFeierabend(an) {                   // nur bei Wechsel: sonst nickt der Begleiter bei jeder Sekunde neu
+  if (an === feierabendAn) return;
+  feierabendAn = an;
+  mk.feierabend(an);
+}
+function pruefeZeit() {
+  if (!zeitIstUm() || (aktuell !== 'plan' && aktuell !== 'zeit')) return;
+  mk.freue(false);
+  setzeFeierabend(true);
+  const satz = document.querySelector('.plan-satz');
+  if (satz && !satz.classList.contains('zeit-um')) { satz.textContent = TEXT.zeit_um; satz.classList.add('zeit-um'); }
+  if (zeitUmGemeldet) return;
+  zeitUmGemeldet = true;
+  if (aktuell === 'plan') planFuss?.();          // Knöpfe passend zum Zeitende
+  ton.sage(['zeit_um']);                         // nur mit Ton an; sonst zeigt es der Begleiter
+}
+setInterval(pruefeZeit, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pruefeZeit(); });
 
 // Eine Plan-Zeile vorlesen; ist der Ton aus, zeigt der Ton-Knopf kurz, wo man ihn anschaltet
 function liesZeile(li, werte) {
@@ -600,6 +992,7 @@ function miniRing() {
 // ---------- Zeit im Blick: ruhiger Ring, kein Ton, kein Rot; der Begleiter arbeitet daneben ----------
 function zeigeZeit() {
   const main = seite('ansicht-zeit');
+  aktuell = 'zeit';
   const gesamt = endzeitMinuten * 60000 || 1;
   const r = 120, umfang = 2 * Math.PI * r;
   const box = el('div', 'zeit-box');
@@ -616,7 +1009,8 @@ function zeigeZeit() {
   const fig = figurSpalte();
   fig.classList.add('zeit-figur');
   const fuss = el('footer', 'fuss');
-  fuss.append(el('p', 'zeit-ende', `bis etwa ${uhrzeit(endzeit)} Uhr`), knopf('← Zurück zum Plan', 'neben', () => { clearInterval(takt); verlauf.pop(); zeigePlan(); }));
+  const ende = el('p', 'zeit-ende', `bis etwa ${uhrzeit(endzeit)} Uhr`);
+  fuss.append(ende, knopf('← Zurück zum Plan', 'neben', () => { clearInterval(takt); verlauf.pop(); zeigePlan(); }));
   main.append(box, fig, fuss);
   const rest = box.querySelector('.ring-rest');
   // Minuten und Sekunden (Zero 28.11.); der Takt läuft feiner als eine Sekunde, damit keine Sekunde übersprungen wird
@@ -631,6 +1025,7 @@ function zeigeZeit() {
       noch.textContent = sek > 0 ? 'noch' : 'Die Zeit ist';
       zahl.classList.toggle('ist-um', sek <= 0);
       rest.style.visibility = sek > 0 ? '' : 'hidden';   // runde Strichenden blieben sonst als Rest oben stehen
+      if (sek <= 0) { ende.textContent = TEXT.zeit_um.replace(/^Die Zeit ist um\. /, ''); ende.classList.add('zeit-um'); pruefeZeit(); }
     }
     const satz = ms > 0 ? (min === 1 ? 'noch 1 Minute' : `noch ${min} Minuten`) : 'Die Zeit ist um.';
     if (text.textContent !== satz) text.textContent = satz;
@@ -643,6 +1038,7 @@ function zeigeZeit() {
 async function los() {
   TEXT = await fetch('saetze.json').then((r) => r.json());
   ton.setzeAn(merke.lies('ton') === 'an');      // Ton aus ist Standard (Zero 28.11.); der Schalter merkt sich die Wahl
+  ton.setzeLautstaerke(merke.lies('lautstaerke') ?? 1);
   document.addEventListener('pointerdown', ton.entsperren, { capture: true });
   document.addEventListener('click', ton.entsperren, { capture: true });
   try { gestalt = JSON.parse(merke.lies('gestalt') || 'null'); } catch { gestalt = null; }

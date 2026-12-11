@@ -8,7 +8,19 @@ let laufend = null;          // { quelle, fertig } des gerade gesprochenen Satze
 const puffer = new Map();    // "<stimme>/<schluessel>" → Promise<AudioBuffer>
 let wennStill = () => {};
 let analyser = null;          // Pegel für den Mund des Maskottchens
+let regler = null;            // Lautstärke (GainNode) HINTER dem Analyser: der Mund bewegt sich bei leise wie bei laut
+let lautstaerke = 1;
 const probe = new Float32Array(1024);
+
+// 0 … 1.25: Spuren sind auf −2 dBTP begrenzt, über 1,25 würde es klirren (LiGa-Rückmeldung 11.12.: Lautstärkeregler).
+// 0 heißt stumm (Zero 11.12.): dann spricht der Begleiter gar nicht, sein Mund bleibt zu.
+export function setzeLautstaerke(wert) {
+  const zahl = Number(wert);
+  lautstaerke = Number.isFinite(zahl) ? Math.min(1.25, Math.max(0, zahl)) : 1;
+  if (lautstaerke === 0) stopp();
+  if (regler) regler.gain.value = lautstaerke;
+}
+export const holeLautstaerke = () => lautstaerke;
 
 export function entsperren() {
   if (ctx) {
@@ -20,7 +32,10 @@ export function entsperren() {
   ctx = new AC();
   analyser = ctx.createAnalyser();
   analyser.fftSize = 1024;
-  analyser.connect(ctx.destination);
+  regler = ctx.createGain();
+  regler.gain.value = lautstaerke;
+  analyser.connect(regler);
+  regler.connect(ctx.destination);
   const leer = ctx.createBuffer(1, 1, 22050);
   const q = ctx.createBufferSource();
   q.buffer = leer;
@@ -72,7 +87,7 @@ export function stopp() {
 // Spricht die Sätze nacheinander. Ein neuer Aufruf bricht den alten ab.
 export async function sage(schluessel, beimSprechen = () => {}) {
   stopp();
-  if (!an || !ctx) return;
+  if (!an || !ctx || lautstaerke === 0) return;
   const meins = { quelle: null, fertig: () => wennStill() };
   laufend = meins;
   for (const s of schluessel) {

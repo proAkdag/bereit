@@ -29,6 +29,7 @@ export const ARTEN = {
 export const FARBEN = {
   petrol: { name: 'Petrol', koerper: '#2f6f73', kontur: '#1f3b40' },
   ocker: { name: 'Ocker', koerper: '#e7a83e', kontur: '#5a3d12' },
+  orange: { name: 'Orange', koerper: '#e86a2c', kontur: '#5c2410' },   // LiGa-Rückmeldung 11.12.: „Bitte orange hinzufügen“
   beere: { name: 'Beere', koerper: '#b8577a', kontur: '#4a1f30' },
   himmel: { name: 'Himmel', koerper: '#6aa5d8', kontur: '#1f3b57' },
   hell: { name: 'Hell', koerper: '#f7f5ef', kontur: '#33505a' },
@@ -227,6 +228,11 @@ export function erzeuge(behaelter, artName = 'kiesel', { pegel = () => 0, tisch 
       if (an && ziel) { nickBis = t + 0.5 + (p ? 0.35 : 0); nickX = Math.max(-1, Math.min(1, ziel.x / 120)); }
     },
     arbeite(flaeche = null, { haken = true } = {}) { szene?.arbeite(flaeche, haken); },  // 'heft' | 'blatt' | 'ipad' | 'mappe' | null
+    // Zeit ist um: Stift hinlegen, aufschauen, einmal nicken (an = false: wieder normal)
+    feierabend(an = true) {
+      szene?.feierabend(an);
+      if (an) { ziel.freude = 0; ziel.neigung = 0; ziel.blickX = 0; ziel.blickY = 0; nickBis = t + 0.5; nickX = 0; }
+    },
     nicke(x = 0) { nickBis = t + 0.5; nickX = x; },
     atme() { atemBis = t + ATEM; },
     wische() { wischBis = t + 1.6; szene?.ding('unordnung', false); },
@@ -377,16 +383,21 @@ function baueSzene(svg, hinten, form, art) {
   knoten('path', { d: `M${-breite + 6},-6 Q0,-150 ${breite - 6},-6`, fill: 'none', stroke: LINIE, 'stroke-width': 7, 'stroke-linecap': 'round' }, hoerer);
   for (const s of [-1, 1]) knoten('rect', { x: s * breite - 13, y: -26, width: 26, height: 40, rx: 11, fill: '#e98a62', stroke: LINIE, 'stroke-width': 3 }, hoerer);
   dinge.set('kopfhoerer', { g: hoerer, ist: 0, v: 0, ziel: 0, x: 0, y: 0, amKoerper: true });
-  // Partner: eine kleine Ausgabe derselben Figur, rechts hinter dem Tisch
-  const partner = knoten('g', { opacity: 0 }, hinten);
-  const pk = knoten('g', { transform: 'scale(0.42)' }, partner);
-  knoten('path', { d: art.umriss(100, 100), fill: art.koerper, stroke: art.kontur, 'stroke-width': 6, transform: `translate(0,${art.versatz})` }, pk);
-  for (const s of [-1, 1]) {
-    knoten('ellipse', { cx: s * 26, cy: -12, rx: 13, ry: 15, fill: '#fff', stroke: art.kontur, 'stroke-width': 3 }, pk);
-    knoten('ellipse', { cx: s * 26 - 4, cy: -10, rx: 7.5, ry: 9, fill: art.kontur }, pk);
-  }
-  knoten('path', { d: 'M-12,16 Q0,24 12,16', fill: 'none', stroke: art.kontur, 'stroke-width': 4, 'stroke-linecap': 'round' }, pk);
-  dinge.set('partner', { g: partner, ist: 0, v: 0, ziel: 0, x: 158, y: 30, ebene: 1 });
+  // Partner: eine kleine Ausgabe derselben Figur, rechts hinter dem Tisch; blick = Richtung der Pupillen (-1 links, 1 rechts)
+  const kleineFigur = (blick) => {
+    const g = knoten('g', { opacity: 0 }, hinten);
+    const pk = knoten('g', { transform: 'scale(0.42)' }, g);
+    knoten('path', { d: art.umriss(100, 100), fill: art.koerper, stroke: art.kontur, 'stroke-width': 6, transform: `translate(0,${art.versatz})` }, pk);
+    for (const s of [-1, 1]) {
+      knoten('ellipse', { cx: s * 26, cy: -12, rx: 13, ry: 15, fill: '#fff', stroke: art.kontur, 'stroke-width': 3 }, pk);
+      knoten('ellipse', { cx: s * 26 + blick * 4, cy: -10, rx: 7.5, ry: 9, fill: art.kontur }, pk);
+    }
+    knoten('path', { d: 'M-12,16 Q0,24 12,16', fill: 'none', stroke: art.kontur, 'stroke-width': 4, 'stroke-linecap': 'round' }, pk);
+    return g;
+  };
+  dinge.set('partner', { g: kleineFigur(-1), ist: 0, v: 0, ziel: 0, x: 158, y: 30, ebene: 1 });
+  // Gruppe (LiGa-Rückmeldung 11.12.): eine dritte Figur links, dann sitzen drei um den Tisch
+  dinge.set('gruppe', { g: kleineFigur(1), ist: 0, v: 0, ziel: 0, x: -158, y: 30, ebene: 1 });
 
   // Arbeitsfläche in der Mitte des Tisches und der Stift, der darauf schreibt
   const flaechen = {};
@@ -422,6 +433,7 @@ function baueSzene(svg, hinten, form, art) {
   const haken = [0, 1, 2].map((i) => knoten('path', { d: `M-46,${TISCH_Y - 12 + i * 5} l3,3 l6,-6`, fill: 'none', stroke: '#2f7a4f',
     'stroke-width': 2.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0 }, hakenG));
   let flaeche = null, mitHaken = true, schreib = { ist: 0, v: 0 }, arbeitStart = 0;
+  let feierabend = false;                            // Zeit ist um: Stift liegt, alle Haken stehen, der Begleiter schaut auf
   // Uhr: farbige Scheibe für die gewählten Minuten (wie eine Zeituhr), unter den Zeigern
   const uhrD = dinge.get('uhr');
   const scheibe = knoten('path', { fill: '#9cc9c3', opacity: 0.85 });
@@ -463,9 +475,10 @@ function baueSzene(svg, hinten, form, art) {
       return { x: MATERIAL.includes(name) ? platzFuer(name) : d.x };
     },
     arbeite(f, h = true) { if (f !== flaeche) arbeitStart = jetztT; flaeche = f; mitHaken = h; },
+    feierabend(an) { feierabend = an; },
     zeit(min) { uhrMin = min || 0; },
     partnerGruss() { hopBis = jetztT + 1.2; },
-    leere() { for (const d of dinge.values()) d.ziel = 0; reihe.length = 0; flaeche = null; uhrMin = 0; },
+    leere() { for (const d of dinge.values()) d.ziel = 0; reihe.length = 0; flaeche = null; uhrMin = 0; feierabend = false; },
     schritt(dt, t) {
       jetztT = t;
       for (const [name, d] of dinge) {
@@ -478,7 +491,7 @@ function baueSzene(svg, hinten, form, art) {
         }
         let dy = 0, dx = 0, k = 1;
         if (MATERIAL.includes(name)) k = enge();
-        if (name === 'partner' && t < hopBis) dy = -Math.abs(Math.sin((hopBis - t) * Math.PI * 2.5)) * 14;
+        if ((name === 'partner' || name === 'gruppe') && t < hopBis) dy = -Math.abs(Math.sin((hopBis - t) * Math.PI * 2.5)) * 14;
         if (name === 'unordnung') dx = (1 - Math.min(1, Math.max(0, d.ist))) * 60;   // wird weggewischt, nach rechts
         // Stift liegt beim Arbeiten nicht auf dem Tisch, er schreibt
         const weg = name === 'stift' && flaeche && flaeche !== 'ipad' ? 0 : 1;
@@ -496,8 +509,8 @@ function baueSzene(svg, hinten, form, art) {
         fl.g.setAttribute('transform', `translate(0,${(1 - Math.max(0, fl.ist)) * 18})`);
       }
       // Arbeiten in einem ruhigen Takt von 8 s: 5 s schreiben · 1,2 s zur Uhr schauen · 1,8 s eine Zeile abhaken
-      const tippt = flaeche === 'ipad';
-      const schreibtJetzt = flaeche && !tippt;
+      const tippt = flaeche === 'ipad' && !feierabend;
+      const schreibtJetzt = flaeche && flaeche !== 'ipad' && !feierabend;
       [schreib.ist, schreib.v] = feder(schreib.ist, schreibtJetzt ? 1 : 0, schreib.v, dt, 150, 20);
       const at = t - arbeitStart, takt = at % 8, runde = Math.floor(at / 8);
       const uhrDa = (dinge.get('uhr').ziel || 0) > 0.5;
@@ -522,6 +535,16 @@ function baueSzene(svg, hinten, form, art) {
       tipp.setAttribute('cy', TISCH_Y - 5);
       tipp.setAttribute('r', (4 + tp * 8).toFixed(1));
       tipp.setAttribute('opacity', tippt ? (1 - tp).toFixed(2) : 0);
+      // Zeit ist um (LiGa-Rückmeldung 11.12.): der Stift liegt quer auf der Arbeitsfläche, alles ist abgehakt,
+      // der Begleiter schaut vom Tisch auf (kein Fokus: der Blick folgt wieder den Zielen von außen)
+      if (feierabend && flaeche) {
+        if (flaeche !== 'ipad') {
+          stift.setAttribute('transform', `translate(30,${TISCH_Y - 8}) rotate(-90)`);
+          stift.setAttribute('opacity', '1');
+          haken.forEach((h) => h.setAttribute('opacity', 1));
+        }
+        return null;
+      }
       if (!flaeche) return null;
       return tippt ? { x: 0, y: 1 } : fokus;
     },
