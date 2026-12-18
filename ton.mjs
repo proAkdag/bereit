@@ -80,6 +80,7 @@ export function stopp() {
     const l = laufend;
     laufend = null;
     try { l.quelle && (l.quelle.onended = null, l.quelle.stop()); } catch { /* schon beendet */ }
+    l.weiter?.();      // der wartende sage()-Aufruf endet mit, sonst hängt sein .then (Antigravity A3, 18.12.)
     l.fertig();
   }
 }
@@ -100,7 +101,9 @@ export async function sage(schluessel, beimSprechen = () => {}) {
       q.connect(analyser);
       q.onended = weiter;
       meins.quelle = q;
+      meins.weiter = weiter;
       beimSprechen();
+      if (ctx.state !== 'running') ctx.resume();   // nach Sperre oder App-Wechsel
       q.start();
     });
     if (laufend !== meins) return;

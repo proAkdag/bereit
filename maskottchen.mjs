@@ -234,7 +234,7 @@ export function erzeuge(behaelter, artName = 'kiesel', { pegel = () => 0, tisch 
       if (an) { ziel.freude = 0; ziel.neigung = 0; ziel.blickX = 0; ziel.blickY = 0; nickBis = t + 0.5; nickX = 0; }
     },
     nicke(x = 0) { nickBis = t + 0.5; nickX = x; },
-    atme() { atemBis = t + ATEM; },
+    atme(an = true) { atemBis = an ? t + ATEM : -1; },
     wische() { wischBis = t + 1.6; szene?.ding('unordnung', false); },
     zeit(minuten) { szene?.zeit(minuten); },                              // Scheibe auf der Uhr: gewählte Minuten
     partnerGruss() { gegenueberBis = t + 1.8; szene?.partnerGruss(); },
@@ -428,9 +428,9 @@ function baueSzene(svg, hinten, form, art) {
   const stift = knoten('g', { opacity: 0 }, auf);
   ZEICHNUNG.stift(stift);
   const tipp = knoten('circle', { cx: 0, cy: 0, r: 6, fill: 'none', stroke: '#2f6f73', 'stroke-width': 2.5, opacity: 0 }, auf);
-  // Haken für erledigte Zeilen: links auf der Arbeitsfläche (zeigt, wie man abhakt)
+  // Haken für erledigte Zeilen: am Zeilenanfang aus Sicht des Begleiters, also rechts im Bild (zeigt, wie man abhakt)
   const hakenG = knoten('g', {}, auf);
-  const haken = [0, 1, 2].map((i) => knoten('path', { d: `M-46,${TISCH_Y - 12 + i * 5} l3,3 l6,-6`, fill: 'none', stroke: '#2f7a4f',
+  const haken = [0, 1, 2].map((i) => knoten('path', { d: `M37,${TISCH_Y - 12 + i * 5} l3,3 l6,-6`, fill: 'none', stroke: '#2f7a4f',
     'stroke-width': 2.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0 }, hakenG));
   let flaeche = null, mitHaken = true, schreib = { ist: 0, v: 0 }, arbeitStart = 0;
   let feierabend = false;                            // Zeit ist um: Stift liegt, alle Haken stehen, der Begleiter schaut auf
@@ -517,18 +517,20 @@ function baueSzene(svg, hinten, form, art) {
       let px, py, fokus;
       if (takt < 5) {                                        // schreiben, Zeile für Zeile
         const z = Math.floor(takt / (5 / 3)), sp = (takt % (5 / 3)) / (5 / 3);
-        px = -30 + sp * 62; py = TISCH_Y - 11 + z * 5 + Math.sin(t * 26) * 1.4;
+        // Der Begleiter sitzt dem Kind gegenüber: Er schreibt aus seiner Sicht von links nach rechts, im Bild also
+        // von rechts nach links (LiGa-Rückmeldung 18.12., Zero: „von sich aus gesehen von rechts nach links“)
+        px = 32 - sp * 62; py = TISCH_Y - 11 + z * 5 + Math.sin(t * 26) * 1.4;
         fokus = { x: px / 40, y: 1 };
       } else if (takt < 6.2 && uhrDa) {                      // kurz auf die Uhr schauen
         px = 32; py = TISCH_Y - 4;
         fokus = { x: 1, y: -1 };
       } else {                                               // abhaken
-        px = -44; py = TISCH_Y - 10 + (runde % 3) * 5;
-        fokus = { x: -0.9, y: 1 };
+        px = 39; py = TISCH_Y - 10 + (runde % 3) * 5;
+        fokus = { x: 0.9, y: 1 };
       }
       const erledigt = mitHaken && schreibtJetzt ? Math.min(3, runde + (takt >= 6.8 ? 1 : 0)) : 0;
       haken.forEach((h, i) => h.setAttribute('opacity', i < (erledigt === 3 && takt < 0.5 ? 0 : erledigt % 4) ? 1 : 0));
-      stift.setAttribute('transform', `translate(${px.toFixed(1)},${py.toFixed(1)}) rotate(28)`);
+      stift.setAttribute('transform', `translate(${px.toFixed(1)},${py.toFixed(1)}) rotate(-28)`);   // Rechtshand aus seiner Sicht
       stift.setAttribute('opacity', Math.max(0, Math.min(1, schreib.ist)).toFixed(2));
       const tp = (t * 1.2) % 1;
       tipp.setAttribute('cx', (-14 + Math.round(((t * 1.2) % 3) - 1) * 14).toFixed(1));

@@ -8,7 +8,11 @@ import { updateStarten, updateBanner, updateEintrag } from './update.mjs';
 
 // Was das Kind am Begleiter wählen darf (Zero 28.11.: „gib den Kindern optionen die sie wählen dürfen“)
 const FORMEN = Object.keys(ARTEN);                 // kiesel, woelkchen, funke
-const STIMMEN = [{ id: 'sohee', name: 'Hell' }, { id: 'dylan', name: 'Tief' }];
+// Leo und Mia: ElevenLabs („Leo liest“, „Mia VanWeert“), von Antigravity erzeugt und abgehört (Zero 18.12.: als Bonus einbauen)
+// Je Stimme ein eigenes Zeichen statt viermal 🔊 (Antigravity-Sichtprüfung 18.12.)
+// Namen kurz wie Leo und Mia (Zero 18.12.: „gib den anderen Stimmen auch Namen“); vorher „Hell“ und „Tief“
+const STIMMEN = [{ id: 'sohee', name: 'Ida', bild: '☀️' }, { id: 'dylan', name: 'Ben', bild: '🌙' },
+  { id: 'leo', name: 'Leo', bild: '🦁' }, { id: 'mia', name: 'Mia', bild: '🌸' }];
 
 const BEREICHE = [
   { id: 'material', titel: 'Material', bild: '✏️' },
@@ -22,7 +26,7 @@ const BILD = {
   m_stift: '✏️', m_heft: '📓', m_lineal: '📏', m_buch: '📘', m_blatt: '📄', m_ipad: '📱', m_mappe: '🗂️', m_anderes: '➕',
   m_kopfhoerer: '🎧',
   o_heft: '📓', o_mappe: '🗂️', o_blatt: '📄', o_ipad: '📱', o_buch: '📖', o_plakat: '🪧', o_anders: '🚪',
-  k_ruhig: '🤫', k_sicht: '🧱', k_hoer: '🎧', k_tisch: '🧹', k_trinken: '💧', k_atmen: '🌬️', k_nichts: '👌',
+  k_ruhig: '🤫', k_sicht: '🧱', k_hoer: '🎧', k_tisch: '🧹', k_trinken: '💧', k_atmen: '🌬️', k_nichts: '➡️',   // statt 👌 (Antigravity 18.12.: in Sek I albern)
   f_allein: '👤', f_zweit: '👥', f_erst: '👤👥', f_gruppe: '👥👥',
   tisch_ja: '👍', tisch_nein: '🏃',
   z_unbekannt: '❓', z_eigen: '🔢',
@@ -38,8 +42,11 @@ const FLAECHE = { o_heft: 'heft', o_mappe: 'mappe', o_blatt: 'blatt', o_ipad: 'i
 // stundenverlaufsapp reinschauen“); Kopfhörer stehen dort beim Material, der Hörschutz hier bei der Konzentration
 const MATERIAL_WAHL = ['m_ipad', 'm_buch', 'm_heft', 'm_mappe', 'm_schreibzeug', 'm_buntstifte', 'm_lineal', 'm_geodreieck',
   'm_zirkel', 'm_taschenrechner', 'm_schere', 'm_kleber', 'm_blatt', 'm_kopfhoerer', 'm_anderes'];
-// Material-Kacheln zeigen die Zeichnung des Begleiters (für Zirkel, Taschenrechner, Kleber gibt es kein Emoji)
-const mitZeichnung = (k) => k.startsWith('m_') && DING[k] && DING[k] !== 'kopfhoerer';
+// Material-Kacheln zeigen die Zeichnung des Begleiters (für Zirkel, Taschenrechner, Kleber gibt es kein Emoji);
+// der Arbeitsort nutzt für dieselben Dinge dieselben Zeichnungen (Antigravity-Sichtprüfung 18.12.: kein Emoji-Mix)
+const ORT_ZEICHNUNG = { o_heft: 'heft', o_mappe: 'mappe', o_blatt: 'blatt', o_ipad: 'ipad', o_buch: 'buch' };
+const zeichnungVon = (k) => ORT_ZEICHNUNG[k] ?? (k.startsWith('m_') && DING[k] !== 'kopfhoerer' ? DING[k] : undefined);
+const mitZeichnung = (k) => !!zeichnungVon(k);
 
 const SCHRITTE = {
   start:    { sag: ['start_hallo'], weiter: 'material', knopf: 'los' },
@@ -58,6 +65,12 @@ const SCHRITTE = {
   zeit_hinweis: { sag: ['zeit_hinweis'], bereich: 4, weiter: 'zeit', knopf: 'zeit_jetzt' },
 };
 const ERSTER_SCHRITT = ['material', 'ort', 'konz', 'form', 'zeit'];
+// Was der Begleiter in einem Schritt sagt. Beim Bereitmachen der Konzentration: „Los geht’s!“ und zu jedem gewählten
+// Punkt ein eigener Satz, was jetzt zu tun ist (LiGa-Rückmeldung 18.12., Zero: „zu den gewählten Punkten passende Sätze“);
+// Reihenfolge wie die Karten im Wartefeld, also wie getippt
+const sagVon = (id) => (id === 'konz_machen'
+  ? ['konz_machen', ...[...(antworten.konz ?? [])].filter((k) => k !== 'k_nichts').map((k) => `km_${k.slice(2)}`)]
+  : SCHRITTE[id].sag);
 
 const $ = (sel) => document.querySelector(sel);
 let TEXT = {};
@@ -90,7 +103,7 @@ function baueMaskottchen() {
   mkBox = el('div', 'mk-box');
   mk = erzeuge(mkBox, gestalt.form, { pegel: ton.pegel, tisch: true, farbe: gestalt.farbe });
   feierabendAn = false;
-  mkBox.addEventListener('click', () => { const s = SCHRITTE[aktuell]; if (s) sprich(s.sag); });
+  mkBox.addEventListener('click', () => { if (SCHRITTE[aktuell]) sprich(sagVon(aktuell)); });
 }
 let aktuell = null;
 const sprich = (schluessel) => ton.sage(schluessel);
@@ -133,7 +146,7 @@ function kachel(schluessel, gewaehlt, mehr, beiTipp) {
   b.dataset.k = schluessel;
   const bild = MINUTEN[schluessel] ? el('span', 'kachel-zahl', String(MINUTEN[schluessel]))
     : mitZeichnung(schluessel) ? el('span', 'kachel-ding') : el('span', 'kachel-bild', BILD[schluessel] ?? '');
-  if (mitZeichnung(schluessel)) bild.append(dingBild(DING[schluessel]));
+  if (mitZeichnung(schluessel)) bild.append(dingBild(zeichnungVon(schluessel)));
   bild.setAttribute('aria-hidden', 'true');
   const haken = el('span', 'kachel-haken', '✓');
   haken.setAttribute('aria-hidden', 'true');
@@ -167,7 +180,7 @@ function tonSchalter() {
   const b = el('button', 'rund-knopf');
   b.type = 'button';
   const zeichne = () => {
-    b.textContent = ton.istAn() ? '🔊' : '🔈';
+    b.textContent = ton.istAn() ? '🔊' : '🔇';   // stumm deutlich als aus (Antigravity 18.12.)
     b.setAttribute('aria-label', ton.istAn() ? 'Ton aus' : 'Ton an');
     b.setAttribute('aria-pressed', String(ton.istAn()));
   };
@@ -295,7 +308,8 @@ function zeigeGestalten({ zurueck = null } = {}) {
     zeichne();
   });
   const stimmen = gruppe('Stimme', STIMMEN.map((s) => s.id), 'stimme', (b, s) => {
-    b.append(el('span', 'kachel-bild', '🔊'), el('span', 'gestalt-name', STIMMEN.find((x) => x.id === s).name));
+    const st = STIMMEN.find((x) => x.id === s);
+    b.append(el('span', 'kachel-bild', st.bild), el('span', 'gestalt-name', st.name));
   }, (s) => { ton.setzeStimme(s); probeHoeren(); });
   // Lautstärke gleich bei der Stimme (LiGa-Rückmeldung 11.12.). Ton aus bleibt Standard (Zero 28.11.): darum steht der
   // Ton-Schalter daneben, sonst wäre der Regler stumm.
@@ -413,7 +427,7 @@ function zeigeMenue() {
   const zu = () => schleier.remove();
   const zurueck = () => {
     if (hier === 'plan') { aendern = true; zeigePlan(); }     // ohne den Verlauf zu verlängern
-    else if (hier === 'zeit') zeigeZeit();
+    else if (hier === 'zeit_blick') zeigeZeit();
     else zeige(hier, { zurueck: true });
   };
   box.append(
@@ -457,7 +471,7 @@ function zeige(id, { zurueck = false } = {}) {
   if (id === 'konz') {   // Lärm und Unordnung zeigen, was man wegnehmen kann
     if (!antworten.konz?.has('k_ruhig')) mk.ding('laerm', true);
     if (!antworten.konz?.has('k_tisch')) mk.ding('unordnung', true);
-  }
+  } else if (id !== 'konz_machen') stoerungWeg();
 
   const rechts = el('section', 'rechts');
   const blase = el('div', 'blase');
@@ -465,11 +479,12 @@ function zeige(id, { zurueck = false } = {}) {
     const b = BEREICHE[s.bereich];
     blase.append(el('p', 'blase-titel', `${b.bild} ${b.titel}`));
   }
-  blase.append(el('p', 'blase-text', s.sag.map((k) => TEXT[k]).join(' ')));
+  const sag = sagVon(id);
+  blase.append(el('p', 'blase-text', sag.map((k) => TEXT[k]).join(' ')));
   const nochmal = el('button', 'rund-knopf nochmal', '🔁');
   nochmal.type = 'button';
   nochmal.setAttribute('aria-label', 'Noch einmal hören');
-  nochmal.addEventListener('click', () => sprich(s.sag));
+  nochmal.addEventListener('click', () => (ton.istAn() ? sprich(sag) : zeigeTonSchalter()));
   blase.append(nochmal);
   rechts.append(blase);
   // Holen und Bereitmachen: was gewählt wurde, als Bild, dazu die Sanduhr (LiGa-Rückmeldung 11.12.)
@@ -503,7 +518,8 @@ function zeige(id, { zurueck = false } = {}) {
     if (id === 'zeit') {
       eigen = el('label', 'eigen-zeit');
       const eingabe = el('input', 'eigen-eingabe');
-      Object.assign(eingabe, { type: 'number', min: '1', max: '120', step: '1', inputMode: 'numeric', placeholder: '–' });
+      // Text mit Zifferntastatur statt type=number: iOS zeigt so die Ziffern, ohne Pfeile (Antigravity 18.12.)
+      Object.assign(eingabe, { type: 'text', inputMode: 'numeric', pattern: '[0-9]*', maxLength: 3, placeholder: '–' });
       if (eigeneOk(antworten.zeitEigen)) eingabe.value = String(antworten.zeitEigen);
       eingabe.addEventListener('input', () => {
         const n = Number(eingabe.value);
@@ -512,7 +528,9 @@ function zeige(id, { zurueck = false } = {}) {
         if (eigeneOk(n)) mk.zeit(n);
         pruefeWeiter();
       });
-      eigen.append(el('span', 'eigen-wort', 'Meine Zeit:'), eingabe, el('span', 'eigen-wort', 'Minuten'));
+      // Hinweis erscheint nur bei einer Zahl außerhalb, ruhig statt nur Goldrand (Antigravity 18.12.)
+      eigen.append(el('span', 'eigen-wort', 'Meine Zeit:'), eingabe, el('span', 'eigen-wort', 'Minuten'),
+        el('span', 'eigen-hinweis', '(1 bis 120)'));
       eigen.hidden = !gew.has('z_eigen');
       eigen.eingabe = eingabe;
     }
@@ -558,9 +576,10 @@ function zeige(id, { zurueck = false } = {}) {
   }
   rechts.append(fuss);
   main.append(kopfzeile(s.bereich ?? -1, false), figurSpalte(), rechts);
-  sprich(s.sag);
+  sprich(sag);
   const naechste = new Set();
   for (const z of [s.weiter, ...(s.ziel ? Object.values(s.ziel) : [])]) if (z && SCHRITTE[z]) SCHRITTE[z].sag.forEach((x) => naechste.add(x));
+  if (id === 'konz') s.optionen.filter((k) => k !== 'k_nichts').forEach((k) => naechste.add(`km_${k.slice(2)}`));
   ton.vorladen([...naechste, 'bereit']);
 }
 
@@ -576,7 +595,7 @@ function geheZurueck() {
 // Ein gewähltes Ding als Chip mit Bild (Plan, Wartefeld)
 function chip(k, text) {
   const c = el('span', 'plan-chip');
-  if (mitZeichnung(k)) c.append(dingBild(DING[k]));
+  if (mitZeichnung(k)) c.append(dingBild(zeichnungVon(k)));
   else if (BILD[k] && !MINUTEN[k] && k !== 'z_eigen') c.append(el('span', 'plan-chip-bild', BILD[k]));
   c.append(document.createTextNode(text));
   return c;
@@ -589,7 +608,7 @@ function wartefeld(schluessel) {
   for (const k of schluessel) {
     const karte = el('span', 'warte-ding');
     const bild = mitZeichnung(k) ? el('span', 'kachel-ding') : el('span', 'kachel-bild', BILD[k] ?? '');
-    if (mitZeichnung(k)) bild.append(dingBild(DING[k]));
+    if (mitZeichnung(k)) bild.append(dingBild(zeichnungVon(k)));
     bild.setAttribute('aria-hidden', 'true');
     karte.append(bild, el('span', 'warte-text', TEXT[k].replace(/\.$/, '')));
     dinge.append(karte);
@@ -871,11 +890,13 @@ function zeigePlan() {
 
   main.append(kopfzeile(BEREICHE.length, true, offen), figurSpalte(), rechts);
   const flaeche = FLAECHE[[...(antworten.ort ?? [])][0]] ?? null;
+  stoerungWeg();
   mk.neige(0);
   setzeFeierabend(false);
 
   // Zero 11.12.: „am Ende fehlte mir eine Es-geht-los-Taste … unklar, dass man erst abhaken muss“.
-  // Vor dem Start: Hinweis (Satz + gesprochen), „Los geht’s!“ erst nach allen Haken aktiv; danach Zeit im Blick, Von vorn.
+  // Vor dem Start: Hinweis (Satz + gesprochen), „Los geht’s!“ erst nach allen Haken aktiv und führt zu „Zeit im Blick“;
+  // zurück im Plan dann „Zeit im Blick“ und „Von vorn“.
   let losKnopf = null;
   function zeichneFuss() {
     fuss.replaceChildren(knopf('← Zurück', 'neben', geheZurueck));
@@ -912,9 +933,11 @@ function zeigePlan() {
     zeitUmGemeldet = false;
     aendern = true;                              // neu zeichnen (jetzt mit „bis etwa … Uhr“), ohne den Verlauf zu verlängern
     zeigePlan();
+    // LiGa-Rückmeldung 18.12.: nach „Los geht’s!“ gleich „Zeit im Blick“; „← Zurück zum Plan“ führt in den Plan
+    if (endzeit) zeigeZeit();
     mk.arbeite(null);
     mk.freue(true);
-    ton.sage(['bereit']).then(() => { if (aktuell === 'plan' && !zeitIstUm()) { mk.freue(false); mk.arbeite(flaeche); } });
+    ton.sage(['bereit']).then(() => { if ((aktuell === 'plan' || aktuell === 'zeit_blick') && !zeitIstUm()) { mk.freue(false); mk.arbeite(flaeche); } });
   }
   zeichneFuss();
   planFuss = zeichneFuss;
@@ -943,7 +966,7 @@ function setzeFeierabend(an) {                   // nur bei Wechsel: sonst nickt
   mk.feierabend(an);
 }
 function pruefeZeit() {
-  if (!zeitIstUm() || (aktuell !== 'plan' && aktuell !== 'zeit')) return;
+  if (!zeitIstUm() || (aktuell !== 'plan' && aktuell !== 'zeit_blick')) return;
   mk.freue(false);
   setzeFeierabend(true);
   const satz = document.querySelector('.plan-satz');
@@ -957,14 +980,24 @@ setInterval(pruefeZeit, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pruefeZeit(); });
 
 // Eine Plan-Zeile vorlesen; ist der Ton aus, zeigt der Ton-Knopf kurz, wo man ihn anschaltet
+// Ton aus: der Ton-Knopf leuchtet kurz und zeigt, wo man ihn anschaltet (Plan-Zeile, 🔁 in der Blase)
+function zeigeTonSchalter() {
+  const schalter = document.querySelector('.rund-knopf[aria-pressed]');
+  schalter?.classList.add('hinweis');
+  setTimeout(() => schalter?.classList.remove('hinweis'), 1200);
+}
+
+// Lärm, Krümel und das Atmen gehören zur Konzentration; danach arbeitet der Begleiter ohne sie
+// (Antigravity-Sichtprüfung 18.12.: sie blieben bis „Zeit im Blick“ stehen, die Augen zu)
+function stoerungWeg() {
+  mk.ding('laerm', false);
+  mk.ding('unordnung', false);
+  mk.atme(false);
+}
+
 function liesZeile(li, werte) {
   if (!werte.length) return;
-  if (!ton.istAn()) {
-    const schalter = document.querySelector('.rund-knopf[aria-pressed]');
-    schalter?.classList.add('hinweis');
-    setTimeout(() => schalter?.classList.remove('hinweis'), 1200);
-    return;
-  }
+  if (!ton.istAn()) return zeigeTonSchalter();
   document.querySelectorAll('.plan-zeile.liest').forEach((x) => x.classList.remove('liest'));
   li.classList.add('liest');
   ton.sage(werte).then(() => li.classList.remove('liest'));
@@ -992,7 +1025,7 @@ function miniRing() {
 // ---------- Zeit im Blick: ruhiger Ring, kein Ton, kein Rot; der Begleiter arbeitet daneben ----------
 function zeigeZeit() {
   const main = seite('ansicht-zeit');
-  aktuell = 'zeit';
+  aktuell = 'zeit_blick';             // eigene Kennung: 'zeit' ist der Schritt Zeit (Antigravity A1, 18.12.: sonst Absturz über ☰)
   const gesamt = endzeitMinuten * 60000 || 1;
   const r = 120, umfang = 2 * Math.PI * r;
   const box = el('div', 'zeit-box');

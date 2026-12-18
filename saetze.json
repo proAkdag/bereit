@@ -3,11 +3,11 @@
   "wahl_frage": "Wer soll dich begleiten? Wähle eine Figur.",
   "wahl_ich": "Schön, dass du da bist. Ich begleite dich gern.",
   "wahl_ja": "Ja, mit dir!",
-  "start_hallo": "Hallo! Gleich beginnt deine Arbeitsphase. Wir bereiten uns zusammen vor.",
+  "start_hallo": "Hallo! Gleich beginnt deine Arbeitsphase. Lass uns alles in Ruhe vorbereiten.",
   "los": "Los geht’s!",
   "weiter": "Weiter",
 
-  "material_frage": "Was brauchst du für deine Aufgabe? Tippe alles an, was du brauchst.",
+  "material_frage": "Was brauchst du für deine Aufgabe? Tippe einfach alles an.",
   "m_stift": "Stift",
   "m_heft": "Heft",
   "m_lineal": "Lineal",
@@ -20,7 +20,7 @@
   "m_buntstifte": "Buntstifte",
   "m_geodreieck": "Geodreieck",
   "m_zirkel": "Zirkel",
-  "m_taschenrechner": "Taschenrechner",
+  "m_taschenrechner": "Taschen­rechner",
   "m_schere": "Schere",
   "m_kleber": "Kleber",
   "m_kopfhoerer": "Kopfhörer",
@@ -39,7 +39,7 @@
   "o_plakat": "Auf einem Plakat",
   "o_anders": "Woanders",
 
-  "konz_frage": "Was hilft dir, dich zu konzentrieren? Tippe alles an, was dir hilft.",
+  "konz_frage": "Was hilft dir, dich gut zu konzentrieren? Tippe einfach alles an.",
   "k_ruhig": "Ein ruhiger Platz",
   "k_sicht": "Ein Sichtschutz",
   "k_hoer": "Ein Hörschutz",
@@ -47,7 +47,13 @@
   "k_trinken": "Etwas trinken",
   "k_atmen": "Tief durchatmen",
   "k_nichts": "Ich brauche nichts davon.",
-  "konz_machen": "Mach das jetzt bereit.",
+  "konz_machen": "Los geht’s!",
+  "km_ruhig": "Setz dich an einen ruhigen Platz.",
+  "km_sicht": "Stell deinen Sichtschutz auf.",
+  "km_hoer": "Setz deinen Hörschutz auf.",
+  "km_tisch": "Räum deinen Tisch auf.",
+  "km_trinken": "Trink einen Schluck Wasser.",
+  "km_atmen": "Atme einmal tief durch.",
   "konz_fertig": "Ist bereit.",
 
   "form_frage": "Arbeitest du allein, zu zweit oder in der Gruppe?",
@@ -70,8 +76,8 @@
   "zeit_hinweis": "Schau an die Tafel oder frag deine Lehrkraft.",
   "zeit_jetzt": "Jetzt weiß ich es.",
 
-  "bereit": "Super. Du bist bereit. Jetzt beginnst du ruhig und konzentriert mit deiner Aufgabe.",
-  "plan_hinweis": "Setz bei jedem Punkt einen Haken, der bereit ist. Dann tippe auf „Los geht’s!“",
-  "zeit_um": "Die Zeit ist um. Leg deinen Stift hin.",
+  "bereit": "Super, du bist bereit! Jetzt kannst du ruhig und konzentriert mit deiner Aufgabe starten.",
+  "plan_hinweis": "Hake jeden Punkt ab, der bereit ist. Dann tippe auf „Los geht’s!“",
+  "zeit_um": "Die Zeit ist um. Leg deinen Stift ruhig hin.",
   "von_vorn": "Von vorn"
 }
